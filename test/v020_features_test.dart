@@ -238,11 +238,11 @@ class UndocumentedTwo {}
       },
     );
 
-    test('generated OIDC workflows use Node 24 actions/checkout@v6', () {
-      createFixturePackage(tempDir, name: 'oidc_v6', version: '1.0.0');
+    test('generated OIDC workflows use Node 24 actions/checkout@v7', () {
+      createFixturePackage(tempDir, name: 'oidc_v7', version: '1.0.0');
       final ws = const WorkspaceResolver().resolve(tempDir.path);
       final res = const OidcWorkflowGenerator().generate(ws);
-      expect(res.yaml, contains('actions/checkout@v6'));
+      expect(res.yaml, contains('actions/checkout@v7'));
       expect(res.yaml, isNot(contains('actions/checkout@v4')));
     });
 

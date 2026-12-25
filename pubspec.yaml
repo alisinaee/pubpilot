@@ -2,7 +2,7 @@ name: pubpilot
 description: >-
   Pub.dev maintainer and publisher CLI and MCP server for humans and AI agents.
   Audit scores, orchestrate workspace releases, set up OIDC, and publish safely.
-version: 0.2.0
+version: 0.2.1
 homepage: https://github.com/alisinaee/pubpilot
 repository: https://github.com/alisinaee/pubpilot
 issue_tracker: https://github.com/alisinaee/pubpilot/issues

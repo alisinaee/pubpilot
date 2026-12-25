@@ -2,6 +2,11 @@
 
 All notable changes to `pubpilot` are documented in this file.
 
+## 0.2.1
+
+### Changed
+- Upgraded GitHub Actions workflows and generated OIDC templates to `actions/checkout@v7`, `actions/upload-artifact@v7`, and `actions/download-artifact@v8`.
+
 ## 0.2.0
 
 ### Added
