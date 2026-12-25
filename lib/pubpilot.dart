@@ -1,0 +1,33 @@
+/// Pub.dev maintainer and publisher core library, CLI, and MCP server.
+library;
+
+export 'src/agents/agent_setup.dart';
+export 'src/agents/skills.g.dart';
+export 'src/auth/admin_links.dart';
+export 'src/auth/auth_inspector.dart';
+export 'src/auth/oidc_generator.dart';
+export 'src/checks/doctor_service.dart';
+export 'src/checks/dry_run_parser.dart';
+export 'src/checks/pana_runner.dart';
+export 'src/checks/preflight_service.dart';
+export 'src/cli/agent_guide.dart';
+export 'src/cli/io.dart';
+export 'src/cli/render.dart';
+export 'src/cli/runner.dart';
+export 'src/cli/schema.dart';
+export 'src/core/config.dart';
+export 'src/core/disk_cache.dart';
+export 'src/core/exceptions.dart';
+export 'src/core/exit_codes.dart';
+export 'src/core/process_runner.dart';
+export 'src/core/redactor.dart';
+export 'src/core/version.dart';
+export 'src/mcp/server.dart';
+export 'src/mcp/tools.dart';
+export 'src/pub_api/models.dart';
+export 'src/pub_api/pub_dev_client.dart';
+export 'src/release/publisher_service.dart';
+export 'src/release/release_planner.dart';
+export 'src/release/version_bumper.dart';
+export 'src/workspace/models.dart';
+export 'src/workspace/workspace_resolver.dart';

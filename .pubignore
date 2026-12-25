@@ -1,0 +1,6 @@
+# Exclude non-package repo artifacts from pub.dev uploads
+docs/
+.github/
+build/
+dist/
+coverage/

@@ -1,0 +1,352 @@
+import 'dart:convert';
+
+import '../auth/admin_links.dart';
+import '../auth/auth_inspector.dart';
+import '../auth/oidc_generator.dart';
+import '../checks/doctor_service.dart';
+import '../checks/preflight_service.dart';
+import '../core/config.dart';
+import '../core/exceptions.dart';
+import '../core/process_runner.dart';
+import '../core/redactor.dart';
+import '../pub_api/pub_dev_client.dart';
+import '../release/publisher_service.dart';
+import '../release/release_planner.dart';
+import '../release/version_bumper.dart';
+import '../workspace/workspace_resolver.dart';
+
+/// Shared application service facade invoked by the MCP server.
+class PubpilotMcpTools {
+  PubpilotMcpTools({
+    required this.defaultPath,
+    required this.pubDevClient,
+    this.processRunner = const SystemProcessRunner(),
+    this.workspaceResolver = const WorkspaceResolver(),
+    this.versionBumper = const VersionBumper(),
+    this.oidcGenerator = const OidcWorkflowGenerator(),
+    this.adminLinksGenerator = const AdminLinksGenerator(),
+    this.allowPublish = false,
+  }) : authInspector = AuthInspector(processRunner: processRunner),
+       doctorService = DoctorService(
+         processRunner: processRunner,
+         workspaceResolver: workspaceResolver,
+       ),
+       preflightService = PreflightService(
+         pubDevClient: pubDevClient,
+         processRunner: processRunner,
+       ) {
+    releasePlanner = ReleasePlanner(
+      pubDevClient: pubDevClient,
+      authInspector: authInspector,
+    );
+    publisherService = PublisherService(
+      preflightService: preflightService,
+      pubDevClient: pubDevClient,
+      authInspector: authInspector,
+      processRunner: processRunner,
+      adminLinksGenerator: adminLinksGenerator,
+    );
+  }
+
+  final String defaultPath;
+  final PubDevClient pubDevClient;
+  final ProcessRunner processRunner;
+  final WorkspaceResolver workspaceResolver;
+  final AuthInspector authInspector;
+  final DoctorService doctorService;
+  final PreflightService preflightService;
+  final VersionBumper versionBumper;
+  final OidcWorkflowGenerator oidcGenerator;
+  final AdminLinksGenerator adminLinksGenerator;
+  late final ReleasePlanner releasePlanner;
+  late final PublisherService publisherService;
+  final bool allowPublish;
+
+  String _path(Map<String, Object?> args) {
+    final p = _optStr(args, 'path');
+    return (p != null && p.isNotEmpty) ? p : defaultPath;
+  }
+
+  static String? _optStr(Map<String, Object?> args, String key) {
+    final v = args[key];
+    if (v == null) return null;
+    if (v is! String) throw UsageException('"$key" must be a string.');
+    final trimmed = v.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String _reqStr(Map<String, Object?> args, String key) {
+    final v = _optStr(args, key);
+    if (v == null) throw UsageException('"$key" is required.');
+    return v;
+  }
+
+  static bool _bool(
+    Map<String, Object?> args,
+    String key, {
+    bool fallback = false,
+  }) {
+    final v = args[key];
+    if (v == null) return fallback;
+    if (v is bool) return v;
+    throw UsageException('"$key" must be a boolean.');
+  }
+
+  static int? _optInt(Map<String, Object?> args, String key) {
+    final v = args[key];
+    if (v == null) return null;
+    if (v is num) return v.toInt();
+    throw UsageException('"$key" must be an integer.');
+  }
+
+  static String _pretty(Object? data) =>
+      const JsonEncoder.withIndent('  ').convert(data);
+
+  Future<String> doctor(Map<String, Object?> args) async {
+    final report = await doctorService.run(_path(args));
+    return _pretty(report.toJson());
+  }
+
+  Future<String> workspaceStatus(Map<String, Object?> args) async {
+    final root = _path(args);
+    final offline = _bool(args, 'offline');
+    final useCache = !_bool(args, 'no_cache');
+    final ws = workspaceResolver.resolve(root);
+
+    final liveMap = <String, Object?>{};
+    if (!offline) {
+      final reports = await Future.wait(
+        ws.publishablePackages.map((pkg) async {
+          try {
+            final health = await pubDevClient.getHealth(
+              pkg.name,
+              useCache: useCache,
+            );
+            return MapEntry(pkg.name, health.toJson());
+          } on Exception catch (e) {
+            return MapEntry(pkg.name, {'error': Redactor.redact('$e')});
+          }
+        }),
+      );
+      for (final entry in reports) {
+        liveMap[entry.key] = entry.value;
+      }
+    }
+
+    final payload = {
+      'workspace': ws.toJson(),
+      if (!offline) 'livePubDev': liveMap,
+    };
+    return offline
+        ? _pretty(payload)
+        : Redactor.wrapUntrustedData(_pretty(payload));
+  }
+
+  Future<String> authStatus(Map<String, Object?> args) async {
+    final report = await authInspector.inspect(workspaceRoot: _path(args));
+    return _pretty(report.toJson());
+  }
+
+  Future<String> adminLinks(Map<String, Object?> args) async {
+    final root = _path(args);
+    final ws = workspaceResolver.resolve(root);
+    final targets = workspaceResolver.selectPackages(
+      ws,
+      packageName: _optStr(args, 'package'),
+    );
+    final env = _optStr(args, 'environment');
+    final tagPattern = _optStr(args, 'tag_pattern');
+    final retract = _optStr(args, 'retract_version');
+    final replacedBy = _optStr(args, 'replaced_by');
+
+    final bundles = [
+      for (final pkg in targets)
+        adminLinksGenerator
+            .generate(
+              package: pkg,
+              workspace: ws,
+              tagPatternOverride: tagPattern,
+              githubEnvironment: env,
+              versionToRetract: retract,
+              replacedBy: replacedBy,
+            )
+            .toJson(),
+    ];
+    return _pretty({'packages': bundles});
+  }
+
+  Future<String> packageHealth(Map<String, Object?> args) async {
+    final pkgArg = _optStr(args, 'package');
+    final useCache = !_bool(args, 'no_cache');
+    final names = <String>[];
+
+    if (pkgArg != null) {
+      names.add(pkgArg);
+    } else {
+      final ws = workspaceResolver.resolve(_path(args));
+      for (final pkg in ws.publishablePackages) {
+        names.add(pkg.name);
+      }
+    }
+
+    final reports = await Future.wait(
+      names.map((n) => pubDevClient.getHealth(n, useCache: useCache)),
+    );
+    final json = _pretty({
+      'count': reports.length,
+      'packages': reports.map((r) => r.toJson()).toList(),
+    });
+    return Redactor.wrapUntrustedData(json);
+  }
+
+  Future<String> pubSearch(Map<String, Object?> args) async {
+    final query = _reqStr(args, 'query');
+    final limit = (_optInt(args, 'limit') ?? 10).clamp(1, 25);
+    final useCache = !_bool(args, 'no_cache');
+    final items = await pubDevClient.search(
+      query,
+      limit: limit,
+      useCache: useCache,
+    );
+    final json = _pretty({
+      'query': query,
+      'count': items.length,
+      'results': items.map((i) => i.toJson()).toList(),
+    });
+    return Redactor.wrapUntrustedData(json);
+  }
+
+  Future<String> oidcWorkflow(Map<String, Object?> args) async {
+    final ws = workspaceResolver.resolve(_path(args));
+    final res = oidcGenerator.generate(
+      ws,
+      workflowFileName: _optStr(args, 'file') ?? 'publish.yml',
+      githubEnvironment: _optStr(args, 'environment'),
+      write: _bool(args, 'write'),
+      force: _bool(args, 'force'),
+    );
+    return _pretty(res.toJson());
+  }
+
+  Future<String> preflightCheck(Map<String, Object?> args) async {
+    final root = _path(args);
+    final ws = workspaceResolver.resolve(root);
+    final targets = workspaceResolver.selectPackages(
+      ws,
+      packageName: _optStr(args, 'package'),
+    );
+    final report = await preflightService.runWorkspace(
+      ws,
+      targets: targets,
+      options: PreflightOptions(
+        allowDirty: _bool(args, 'allow_dirty'),
+        skipTests: _bool(args, 'skip_tests'),
+        skipDryRun: _bool(args, 'skip_dry_run'),
+        skipLiveCheck: _bool(args, 'skip_live_check'),
+        skipScore: _bool(args, 'skip_score'),
+        requirePana: _bool(args, 'require_pana'),
+        minScore: _optInt(args, 'min_score'),
+      ),
+    );
+    return _pretty(report.toJson());
+  }
+
+  Future<String> bumpVersion(Map<String, Object?> args) async {
+    final root = _path(args);
+    final spec = _reqStr(args, 'spec');
+    final dryRun = _bool(args, 'dry_run', fallback: true);
+    final ws = workspaceResolver.resolve(root);
+    final targets = workspaceResolver.selectPackages(
+      ws,
+      packageName: _optStr(args, 'package'),
+    );
+    final result = versionBumper.bump(
+      workspace: ws,
+      targets: targets,
+      spec: spec,
+      apply: !dryRun,
+      syncInternalDeps: !_bool(args, 'no_sync_deps'),
+      updateChangelog: !_bool(args, 'no_changelog'),
+      changelogNote: _optStr(args, 'note'),
+      preId: _optStr(args, 'pre_id') ?? 'dev',
+    );
+    return _pretty(result.toJson());
+  }
+
+  Future<String> releasePlan(Map<String, Object?> args) async {
+    final root = _path(args);
+    final ws = workspaceResolver.resolve(root);
+    final pkgArg = _optStr(args, 'package');
+    final targets =
+        pkgArg != null
+            ? workspaceResolver.selectPackages(ws, packageName: pkgArg)
+            : null;
+    final plan = await releasePlanner.build(
+      ws,
+      targets: targets,
+      skipLiveLookup: _bool(args, 'offline'),
+    );
+    return _pretty(plan.toJson());
+  }
+
+  Future<String> watchVersion(Map<String, Object?> args) async {
+    final pkg = _reqStr(args, 'package');
+    final version = _reqStr(args, 'version');
+    final timeoutSec = (_optInt(args, 'timeout_seconds') ?? 180).clamp(5, 600);
+    final intervalSec = (_optInt(args, 'interval_seconds') ?? 5).clamp(2, 60);
+    final waitForScore = _bool(args, 'wait_for_score');
+
+    final res = await pubDevClient.waitForVersion(
+      pkg,
+      version,
+      timeout: Duration(seconds: timeoutSec),
+      pollInterval: Duration(seconds: intervalSec),
+      waitForScore: waitForScore,
+    );
+    return _pretty(res.toJson());
+  }
+
+  Future<String> publishPackage(Map<String, Object?> args) async {
+    final root = _path(args);
+    final dryRun = _bool(args, 'dry_run');
+    final confirm = _bool(args, 'confirm');
+
+    if (!allowPublish && !dryRun) {
+      throw const AuthOrConfirmationException(
+        'MCP server is running in read-only/preview mode (publish mutations '
+        'disabled). Start the server with `pubpilot mcp --allow-publish` (or '
+        'PUBPILOT_ALLOW_PUBLISH=true) AND pass confirm: true, or run '
+        '`pubpilot publish --confirm` from the terminal.',
+      );
+    }
+
+    final ws = workspaceResolver.resolve(root);
+    final targets = workspaceResolver.selectPackages(
+      ws,
+      packageName: _optStr(args, 'package'),
+    );
+    final cfg = PubpilotConfig.load(ws.rootPath);
+    final report = await publisherService.publish(
+      workspace: ws,
+      targets: targets,
+      config: cfg,
+      options: PublishOptions(
+        mode: _optStr(args, 'mode') ?? 'auto',
+        dryRun: dryRun,
+        confirm: confirm,
+        watch: _bool(args, 'watch'),
+        waitForScore: _bool(args, 'wait_for_score'),
+        watchTimeout: Duration(
+          seconds: (_optInt(args, 'timeout_seconds') ?? 300).clamp(10, 900),
+        ),
+        remote: _optStr(args, 'remote') ?? 'origin',
+        preflightOptions: PreflightOptions(
+          allowDirty: _bool(args, 'allow_dirty'),
+          skipTests: _bool(args, 'skip_tests'),
+          minScore: _optInt(args, 'min_score'),
+        ),
+      ),
+    );
+    return _pretty(report.toJson());
+  }
+}

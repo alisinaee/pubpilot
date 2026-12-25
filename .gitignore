@@ -1,0 +1,17 @@
+# Dart build & tool artifacts
+.dart_tool/
+.packages
+build/
+pubspec.lock
+*.exe
+dist/
+
+# Coverage & local caches
+coverage/
+.pubpilot-cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
