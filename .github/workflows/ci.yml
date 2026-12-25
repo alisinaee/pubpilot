@@ -37,7 +37,10 @@ jobs:
         run: dart test
 
       - name: Compile native binary
-        run: dart compile exe bin/pubpilot.dart -o build/pubpilot${{ runner.os == 'Windows' && '.exe' || '' }}
+        shell: bash
+        run: |
+          mkdir -p build
+          dart compile exe bin/pubpilot.dart -o build/pubpilot${{ runner.os == 'Windows' && '.exe' || '' }}
 
       - name: Smoke test native binary
         run: ./build/pubpilot${{ runner.os == 'Windows' && '.exe' || '' }} --version

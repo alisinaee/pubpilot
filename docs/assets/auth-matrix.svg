@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-label="pub.dev auth and automation boundaries">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="330" rx="16" fill="url(#bg)" stroke="#1E293B" stroke-width="1.5"/>
+
+  <text x="36" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="700" fill="#F0F6FC">Minimum-Human Auth &amp; Security Boundaries</text>
+  <text x="36" y="61" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" fill="#94A3B8">Automates everything pub.dev officially permits — never scrapes Google cookies, never exposes raw tokens.</text>
+
+  <!-- 4 Cards -->
+  <!-- Card 1: Fully Autonomous -->
+  <rect x="36" y="86" width="210" height="190" rx="12" fill="#0F2522" stroke="#10B981" stroke-width="1.5"/>
+  <rect x="52" y="102" width="118" height="22" rx="11" fill="#064E3B"/>
+  <text x="111" y="117" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#34D399">0 HUMAN STEPS</text>
+  <text x="52" y="148" font-family="-apple-system, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">Prep &amp; Audit</text>
+  <text x="52" y="172" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Workspace DAG &amp; waves</text>
+  <text x="52" y="191" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• 10-point preflight gate</text>
+  <text x="52" y="210" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• pana / 160-pt rubric</text>
+  <text x="52" y="229" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Lossless version bumps</text>
+  <text x="52" y="248" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Fleet health &amp; watch</text>
+
+  <!-- Card 2: OIDC v2+ -->
+  <rect x="262" y="86" width="210" height="190" rx="12" fill="#0E2235" stroke="#0EA5E9" stroke-width="1.5"/>
+  <rect x="278" y="102" width="118" height="22" rx="11" fill="#0C4A6E"/>
+  <text x="337" y="117" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#38BDF8">1 CONFIRMATION</text>
+  <text x="278" y="148" font-family="-apple-system, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">Updates (v2+)</text>
+  <text x="278" y="172" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• GitHub Actions OIDC</text>
+  <text x="278" y="191" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Zero stored secrets</text>
+  <text x="278" y="210" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Triggered by git tag</text>
+  <text x="278" y="229" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Or local --confirm</text>
+  <text x="278" y="248" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Or GCP service account</text>
+
+  <!-- Card 3: First Publish v1 -->
+  <rect x="488" y="86" width="210" height="190" rx="12" fill="#261E0B" stroke="#F59E0B" stroke-width="1.5"/>
+  <rect x="504" y="102" width="118" height="22" rx="11" fill="#78350F"/>
+  <text x="563" y="117" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#FBBF24">ONCE PER PKG</text>
+  <text x="504" y="148" font-family="-apple-system, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">First Publish (v1)</text>
+  <text x="504" y="172" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• pub.dev blocks OIDC</text>
+  <text x="513" y="191" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">and GCP for brand-new</text>
+  <text x="504" y="210" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• pubpilot detects 404</text>
+  <text x="504" y="229" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Guides one-time local</text>
+  <text x="513" y="248" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">dart pub login + publish</text>
+
+  <!-- Card 4: Web Admin Deep Links -->
+  <rect x="714" y="86" width="210" height="190" rx="12" fill="#1C1530" stroke="#8B5CF6" stroke-width="1.5"/>
+  <rect x="730" y="102" width="118" height="22" rx="11" fill="#4C1D95"/>
+  <text x="789" y="117" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#C4B5FD">WEB DEEP-LINKS</text>
+  <text x="730" y="148" font-family="-apple-system, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">Admin Console</text>
+  <text x="730" y="172" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Enable GitHub OIDC</text>
+  <text x="730" y="191" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Retract version (7d)</text>
+  <text x="730" y="210" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Discontinue / replace</text>
+  <text x="730" y="229" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Manage uploaders</text>
+  <text x="730" y="248" font-family="-apple-system, sans-serif" font-size="11.5" fill="#CBD5E1">• Verified publisher</text>
+
+  <!-- Security strip -->
+  <text x="36" y="306" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" fill="#94A3B8">SECURITY:  Redactor scrubs OAuth / Bearer / PAT / PEM  ·  auth status hides raw tokens  ·  &lt;pubdev-data-ID&gt; prompt-injection framing</text>
+</svg>

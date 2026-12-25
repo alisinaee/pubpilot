@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" width="640" height="120" role="img" aria-label="pubpilot wordmark">
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="638" height="118" rx="20" fill="#0B1120" stroke="#1E293B" stroke-width="1.5"/>
+
+  <!-- Brand icon: stylized autopilot compass / package plane -->
+  <g transform="translate(24, 18)">
+    <rect x="0" y="0" width="84" height="84" rx="22" fill="#0F172A" stroke="url(#accent)" stroke-width="2.5"/>
+    <!-- Paper plane / autopilot wing -->
+    <path d="M18 45 L64 21 L51 64 L40 48 Z" fill="url(#accent)"/>
+    <path d="M40 48 L64 21 L44 52 Z" fill="url(#wing)" opacity="0.88"/>
+    <path d="M40 48 L51 64 L36 60 Z" fill="#0284C7" opacity="0.9"/>
+    <!-- Subtle orbit dot -->
+    <circle cx="67" cy="63" r="4" fill="#34D399"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="130" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5" fill="#F0F6FC">pub<tspan fill="url(#accent)">pilot</tspan></text>
+  <text x="132" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" letter-spacing="0.4" fill="#8B949E">PUB.DEV MAINTAINER &amp; PUBLISHER · CLI + MCP + SKILLS</text>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" width="960" height="350" role="img" aria-label="pubpilot terminal showcase">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A0E14"/>
+      <stop offset="100%" stop-color="#0F141E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer window -->
+  <rect width="960" height="350" rx="14" fill="url(#bg)" stroke="#263042" stroke-width="1.5"/>
+
+  <!-- Title bar -->
+  <rect width="960" height="36" rx="14" fill="#161D29"/>
+  <rect y="20" width="960" height="16" fill="#161D29"/>
+  <line x1="0" y1="36" x2="960" y2="36" stroke="#263042" stroke-width="1"/>
+  <circle cx="22" cy="18" r="5.5" fill="#FF5F56"/>
+  <circle cx="40" cy="18" r="5.5" fill="#FFBD2E"/>
+  <circle cx="58" cy="18" r="5.5" fill="#27C93F"/>
+  <text x="480" y="22" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="12" fill="#8B949E">pubpilot preflight  ·  zsh  ·  example output</text>
+
+  <!-- Terminal text -->
+  <g font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12.5">
+    <text x="28" y="64" fill="#34D399">$ <tspan fill="#F0F6FC">pubpilot preflight</tspan></text>
+    <text x="28" y="88" fill="#38BDF8" font-weight="700">Preflight (READY): 1/1 package(s) ready</text>
+    <text x="28" y="114" fill="#F0F6FC" font-weight="700">pubpilot 0.1.1 — READY <tspan fill="#34D399">| score 160/160 (static-rubric)</tspan></text>
+    <text x="44" y="136" fill="#34D399">[PASS] <tspan fill="#CBD5E1">git_clean: Working tree is clean.</tspan></text>
+    <text x="44" y="155" fill="#34D399">[PASS] <tspan fill="#CBD5E1">pubspec_metadata: pubspec.yaml metadata, README, and LICENSE look healthy.</tspan></text>
+    <text x="44" y="174" fill="#34D399">[PASS] <tspan fill="#CBD5E1">workspace_deps: No internal dependency issues or cycles.</tspan></text>
+    <text x="44" y="193" fill="#34D399">[PASS] <tspan fill="#CBD5E1">changelog: CHANGELOG.md contains release notes for 0.1.1.</tspan></text>
+    <text x="44" y="212" fill="#34D399">[PASS] <tspan fill="#CBD5E1">format: All Dart files are properly formatted.</tspan></text>
+    <text x="44" y="231" fill="#34D399">[PASS] <tspan fill="#CBD5E1">analyze: `dart analyze` passed with zero errors.</tspan></text>
+    <text x="44" y="250" fill="#34D399">[PASS] <tspan fill="#CBD5E1">tests: `dart test` passed.</tspan></text>
+    <text x="44" y="269" fill="#34D399">[PASS] <tspan fill="#CBD5E1">dry_run: Passed cleanly (51 file(s)).</tspan></text>
+    <text x="44" y="288" fill="#FBBF24">[WARN] <tspan fill="#CBD5E1">score: Score 160/160 via static-rubric (install `pana` for exact official scoring).</tspan></text>
+    <text x="44" y="307" fill="#34D399">[PASS] <tspan fill="#CBD5E1">pub_dev_live: Ready to upgrade "pubpilot" from 0.1.0 -&gt; 0.1.1.</tspan></text>
+    <text x="44" y="328" fill="#E2E8F0">Next: Ready to release: run `pubpilot plan` or `pubpilot publish pubpilot --confirm`.</text>
+  </g>
+</svg>

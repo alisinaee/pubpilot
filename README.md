@@ -1,42 +1,107 @@
 # pubpilot
 
-**Pub.dev maintainer & publisher CLI + MCP server for humans and AI agents.**
+![pubpilot banner: a paper plane flying along a release path past package and safety-check icons](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/hero.jpg)
 
-Existing pub.dev MCP servers are read-only package search tools. `pubpilot` is built for **maintainers and publishers**: it lets humans, CI pipelines, and AI coding agents audit packages, predict `pana` scores, bump versions losslessly across single packages or multi-package workspaces, configure zero-secret GitHub Actions OIDC, and ship releases safely with **minimum human friction**.
+**A command-line tool and MCP server that helps you, your CI and your AI agent release Dart and Flutter packages to pub.dev.**
 
-- **Pure Dart, zero Node.js required:** Uses `pub_semver`, `yaml_edit`, and Google's official `dart_mcp`. Compiles to a single ~15 ms native AOT executable (`dart install pubpilot` or `dart compile exe`).
-- **1:1 CLI + MCP parity:** Every operation lives in one typed core engine and is exposed identically through `pubpilot <cmd> --json` and `pubpilot mcp` (12 tools, 4 workflow prompts, 5 embedded resources).
-- **Minimum human verification, strict safety:** Automates 100% of what pub.dev supports without human clicks (workspace DAG, preflight gates, lossless bumps, OIDC workflow generation, tag-triggered publishing, live indexing watch), enforces a single explicit confirmation gate for irreversible publishes, and prints exact `pub.dev/packages/<pkg>/admin` deep-links for web-only admin steps.
-- **Universal AI agent support:** Ships 4 embedded open-standard Agent Skills (`SKILL.md`), `pubpilot agent-guide`, `pubpilot schema --json`, and `pubpilot setup-agents` for **Claude Code, Codex, Cursor, Antigravity, Gemini CLI, VS Code Copilot, Windsurf, OpenCode, and Cline/Roo**.
+[![pub version](https://img.shields.io/pub/v/pubpilot.svg)](https://pub.dev/packages/pubpilot)
+[![pub points](https://img.shields.io/pub/points/pubpilot)](https://pub.dev/packages/pubpilot/score)
+[![CI](https://github.com/alisinaee/pubpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/alisinaee/pubpilot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/alisinaee/pubpilot/blob/main/LICENSE)
 
----
+## Why pubpilot
+
+Releasing a package takes many small steps, and a published version cannot be deleted.
+
+| The problem | What pubpilot does |
+| :--- | :--- |
+| A mistake shows up only after publishing | Runs a preflight gate first: git, pubspec, dependencies, changelog, format, analyze, tests, dry-run, score and a live pub.dev check |
+| Version bumps break YAML comments or leave sibling constraints stale | Previews the bump, keeps your comments, syncs sibling dependencies and updates `CHANGELOG.md` |
+| Monorepo packages must be published in the right order | Sorts workspace packages into publish waves |
+| CI needs a stored publishing secret | Generates a GitHub Actions OIDC workflow |
+| An AI agent could publish by accident | Requires explicit confirmation, and MCP publishing is off unless you enable it |
+
+## See it in action
+
+![Terminal output of pubpilot preflight showing ten checks, a score of 160 out of 160 and a ready result](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/cli-showcase.svg)
 
 ## Install
 
 ```bash
-# Recommended on Dart 3.10+ (compiles native AOT executable automatically)
+# Dart 3.10+ (builds a native executable)
 dart install pubpilot
 
-# Or via pub global activate (Dart 3.7+)
+# Dart 3.7+
 dart pub global activate pubpilot
 
-# Or build a standalone native binary directly from source
+# Or from a clone of the repository, build a standalone binary
 dart compile exe bin/pubpilot.dart -o pubpilot
 ```
 
-Optional (recommended for exact official 160-point scoring):
+Optional, for scoring with the official `pana` tool:
 
 ```bash
 dart pub global activate pana
 ```
 
-*(When `pana` is absent, `pubpilot` automatically runs its built-in static 160-point pub.dev readiness rubric.)*
+Without `pana`, `pubpilot` uses its built-in static 160-point readiness rubric.
 
----
+## 60-second quick start
 
-## One-Command AI Agent Setup
+Run these in your package or workspace root. None of them publishes anything.
 
-Install both the `pubpilot` MCP server config and all 4 embedded `SKILL.md` skills into your favorite AI agent(s) without overwriting existing settings:
+```bash
+pubpilot doctor            # SDKs, git, pana, auth and workspace layout
+pubpilot status            # packages, publish waves, local vs pub.dev versions
+pubpilot preflight         # the full pre-publish gate
+pubpilot bump patch        # preview a version bump
+pubpilot publish --dry-run # preflight and publish preview
+```
+
+When you are ready to release:
+
+```bash
+pubpilot bump patch --apply --note "- Describe your change."
+# commit the change, then:
+pubpilot plan
+pubpilot publish --confirm --watch
+```
+
+Add `--json` to get structured output and `--path <dir>` to target another directory. See [Getting Started](https://github.com/alisinaee/pubpilot/blob/main/docs/getting-started.md).
+
+## Features
+
+| Command | What it does |
+| :--- | :--- |
+| `doctor` | Checks SDKs, git, `pana`, auth and workspace setup |
+| `status` | Shows packages, publish waves and version drift |
+| `health`, `search` | Reads scores, downloads and advisories; searches pub.dev |
+| `preflight` | Runs the pre-publish gate |
+| `bump` | Previews or applies version and changelog updates |
+| `plan`, `publish` | Builds a wave-ordered plan and publishes with confirmation |
+| `watch` | Waits until a new version is live on pub.dev |
+| `auth status`, `auth admin-links` | Inspects credentials; links to web-only admin pages |
+| `oidc init` | Previews or writes the GitHub Actions publish workflow |
+| `mcp`, `setup-agents`, `skills` | Connects AI coding agents |
+| `agent-guide`, `schema` | Prints a workflow cheat sheet and the command schema |
+
+All flags are in the [CLI Reference](https://github.com/alisinaee/pubpilot/blob/main/docs/cli-reference.md).
+
+## Release lifecycle
+
+![Release lifecycle: status, bump, preflight, plan, one confirmation, publish, then watch](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/release-lifecycle.svg)
+
+Preparation and monitoring run without prompts. Publishing needs `--confirm`.
+
+## Monorepo publish waves
+
+![Publish waves for the logspy workspace: foundation packages first, dependent packages second, the example package skipped](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/workspace-waves.svg)
+
+In a pub workspace or Melos monorepo, packages with no internal dependencies go in wave 1. Packages that depend on them go in later waves, and `publish` waits for each wave to go live before the next. Packages with `publish_to: none` are skipped, and dependency cycles are reported.
+
+## AI agent setup
+
+`setup-agents` adds the MCP server config and 4 Agent Skills (`SKILL.md`) for your agent. Existing entries and changed skill files are kept unless you pass `--force`.
 
 ```bash
 # Preview changes first
@@ -45,64 +110,13 @@ pubpilot setup-agents --all --dry-run
 # Configure selected agents in this project
 pubpilot setup-agents claude cursor codex antigravity
 
-# Or configure globally (and optionally allow confirmed publish_package mutations over MCP)
+# Or configure globally, and allow confirmed publishing over MCP
 pubpilot setup-agents claude antigravity --scope global --allow-publish
 ```
 
-Supported targets: `claude`, `codex`, `cursor`, `antigravity`, `gemini`, `vscode`, `windsurf`, `opencode`, `cline`, or `--all`.
+Targets: `claude`, `codex`, `cursor`, `antigravity`, `gemini`, `vscode`, `windsurf`, `opencode`, `cline`, or `--all`.
 
----
-
-## Quick Start
-
-```bash
-# 1. Check SDKs, git, pana, auth, and workspace layout
-pubpilot doctor
-
-# 2. Inspect packages, topological publish waves, and live pub.dev version drift
-pubpilot status
-
-# 3. Audit auth status (never prints raw tokens) and generate OIDC workflow
-pubpilot auth status
-pubpilot oidc init --write
-pubpilot auth admin-links
-
-# 4. Run full pre-publish gate suite (git, pubspec, deps, changelog, format, analyze, tests, dry-run, score, live)
-pubpilot preflight
-
-# 5. Preview or apply lossless version bump + sibling dep sync + CHANGELOG update
-pubpilot bump patch
-pubpilot bump patch --apply --note "- Add workspace release planner."
-
-# 6. Build wave-ordered release plan & execute gated publish
-pubpilot plan
-pubpilot publish --dry-run
-pubpilot publish --confirm --watch
-
-# 7. Watch a newly published version (and optional score update) go live
-pubpilot watch my_package 1.2.3
-```
-
-Add `--json` to **any** command for structured machine output, and `--path <dir>` to target another workspace directory.
-
----
-
-## Minimum-Human Auth & Publishing Model
-
-| Action | Handled by `pubpilot`? | How pub.dev works |
-| :--- | :--- | :--- |
-| Audit, `pana`/rubric scoring, `--dry-run`, version & changelog bumps, fleet health | **100% autonomous** | Local tools + public pub.dev REST API |
-| Generate GitHub Actions OIDC workflow | **100% autonomous** | `pubpilot oidc init --write` |
-| Publish updates (v2+) via GitHub Actions OIDC | **1 confirmation (tag push)** | Zero stored secrets; pub.dev verifies GitHub OIDC token on matching tag push |
-| Publish locally (`pub-credentials.json`) or CI (`service-account`) | **1 confirmation (`--confirm`)** | Uses one-time `dart pub login` (auto-refreshes) or `PUB_TOKEN` / GCP credentials |
-| First publish (v1) of a brand-new package | **Guided local publish** | pub.dev hard-blocks OIDC/GCP for v1; `pubpilot` catches this automatically and guides local v1 + OIDC handoff |
-| Package admin (enable OIDC, retract within 7d, discontinue, uploaders) | **Exact deep-links** | pub.dev restricts admin endpoints to browser cookies; `pubpilot auth admin-links` gives exact URLs and fields |
-
----
-
-## MCP Server (`pubpilot mcp`)
-
-Run over stdio:
+To configure MCP by hand (stdio):
 
 ```json
 {
@@ -115,32 +129,55 @@ Run over stdio:
 }
 ```
 
-Pass `--allow-publish` (or set `PUBPILOT_ALLOW_PUBLISH=true`) to enable confirmed `publish_package` execution over MCP; by default `publish_package` runs in dry-run preview mode only.
+By default, `publish_package` only accepts dry runs. To allow real publishing, start the server with `--allow-publish` (or set `PUBPILOT_ALLOW_PUBLISH=true`); each publish still needs `confirm: true`.
 
-- **12 Tools:** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
-- **4 Prompts:** `audit_release_readiness`, `prepare_release`, `setup_automated_publishing`, `monitor_published_fleet`.
-- **5 Resources:** `pubpilot://guide` + `pubpilot://skills/{pubpilot-release,pubpilot-audit,pubpilot-oidc,pubpilot-cli}`.
+- **12 tools:** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
+- **4 prompts:** `audit_release_readiness`, `prepare_release`, `setup_automated_publishing`, `monitor_published_fleet`.
+- **5 resources:** `pubpilot://guide` and `pubpilot://skills/{pubpilot-release,pubpilot-audit,pubpilot-oidc,pubpilot-cli}`.
 
----
+More in [MCP Server & AI Agents](https://github.com/alisinaee/pubpilot/blob/main/docs/mcp-and-agents.md).
 
-## Configuration (`pubpilot.yaml`)
+### Example prompts for your agent
 
-Optional `pubpilot.yaml` (or `pubpilot:` section in root `pubspec.yaml`):
+- "Check whether this package is ready to release and list what blocks it."
+- "Prepare a patch release. Show me the version changes and the plan, and do not publish."
+- "Set up GitHub Actions OIDC publishing and give me the values to enter on pub.dev."
+- "Show the publish order for this workspace."
+- "Report the pub.dev scores and security advisories for all our packages."
+
+## Auth and publishing model
+
+![Auth model: preparation needs no human step, updates need one confirmation, first publish and admin actions are done by a person](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/auth-matrix.svg)
+
+| Action | Handled by `pubpilot`? | How pub.dev works |
+| :--- | :--- | :--- |
+| Audit, `pana`/rubric scoring, `--dry-run`, version & changelog bumps, fleet health | No confirmation needed | Local tools + public pub.dev REST API |
+| Generate GitHub Actions OIDC workflow | No confirmation needed | `pubpilot oidc init --write` |
+| Publish updates (v2+) via GitHub Actions OIDC | **1 confirmation (tag push)** | Zero stored secrets; pub.dev verifies GitHub OIDC token on matching tag push |
+| Publish locally (`pub-credentials.json`) or CI (`service-account`) | **1 confirmation (`--confirm`)** | Uses one-time `dart pub login` (auto-refreshes) or `PUB_TOKEN` / GCP credentials |
+| First publish (v1) of a brand-new package | **Guided local publish** | pub.dev hard-blocks OIDC/GCP for v1; `pubpilot` catches this automatically and guides local v1 + OIDC handoff |
+| Package admin (enable OIDC, retract within 7d, discontinue, uploaders) | **Exact deep-links** | pub.dev restricts admin endpoints to browser cookies; `pubpilot auth admin-links` gives exact URLs and fields |
+
+Setup steps are in [OIDC & Publishing](https://github.com/alisinaee/pubpilot/blob/main/docs/oidc-and-publishing.md).
+
+## Configuration
+
+Optional `pubpilot.yaml`, or a `pubpilot:` section in the root `pubspec.yaml` (used only when there is no `pubpilot.yaml`):
 
 ```yaml
-min_pana_score: 140
-require_clean_git: true
-require_changelog: true
-publish_mode: auto # auto | oidc | local | service-account
-tag_pattern: v{{version}} # or {{name}}-v{{version}} for multi-package repos
+min_pana_score: 140          # no minimum by default
+require_clean_git: true      # default
+require_changelog: true      # default
+publish_mode: auto           # auto (default) | oidc | local | service-account
+tag_pattern: v{{version}}     # or {{name}}-v{{version}} for multi-package repos
 github_environment: pub.dev
 ignore_packages:
   - internal_example
 ```
 
----
+`pub_hosted_url` (or the `PUB_HOSTED_URL` environment variable) selects another pub repository. The default is `https://pub.dev`.
 
-## Exit Codes
+## Exit codes
 
 | Code | Meaning |
 | :---: | :--- |
@@ -152,16 +189,40 @@ ignore_packages:
 | `5` | Missing authentication or missing `--confirm` approval |
 | `64` | Invalid CLI usage / arguments |
 
----
+## Architecture
 
-## Security & Prompt-Injection Defenses
+![Architecture: CLI, MCP server and Dart library callers share one typed core engine that uses the Dart tools, pub.dev and GitHub Actions](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/architecture.svg)
+
+The CLI and the MCP server use the same typed Dart core. No Node.js is required.
+
+## Security
 
 - `auth status` inspects `pub-credentials.json` metadata only (presence, expiry, refresh-token flag, scopes) and **never** exposes raw access or refresh tokens.
 - `Redactor` scrubs Google OAuth tokens, refresh tokens, Bearer headers, GitHub PATs, and PEM keys from every error and subprocess output.
 - External pub.dev text returned via MCP is framed inside `<pubdev-data-ID>...</pubdev-data-ID>` tags with explicit server instructions treating it strictly as untrusted data.
 
----
+## Documentation
+
+| Page | Contents |
+| :--- | :--- |
+| [Documentation home](https://github.com/alisinaee/pubpilot/blob/main/docs/README.md) | Index of all guides |
+| [Getting Started](https://github.com/alisinaee/pubpilot/blob/main/docs/getting-started.md) | Install, configuration and walkthroughs |
+| [CLI Reference](https://github.com/alisinaee/pubpilot/blob/main/docs/cli-reference.md) | Commands, flags, JSON output and exit codes |
+| [MCP Server & AI Agents](https://github.com/alisinaee/pubpilot/blob/main/docs/mcp-and-agents.md) | Tools, prompts, resources and agent setup |
+| [OIDC & Publishing](https://github.com/alisinaee/pubpilot/blob/main/docs/oidc-and-publishing.md) | GitHub Actions OIDC, service accounts, first publish, monorepo tags |
+
+## Contributing
+
+Issues and pull requests are welcome on [GitHub](https://github.com/alisinaee/pubpilot/issues). Run these before opening a pull request:
+
+```bash
+dart run tool/gen_skills.dart --check   # run without --check after editing a skill
+dart format --output=none --set-exit-if-changed .
+dart analyze --fatal-infos
+dart test
+dart pub publish --dry-run
+```
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/alisinaee/pubpilot/blob/main/LICENSE).

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" width="960" height="280" role="img" aria-label="pubpilot safe release lifecycle">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="280" rx="16" fill="url(#bg)" stroke="#1E293B" stroke-width="1.5"/>
+
+  <text x="20" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="700" fill="#F0F6FC">Safe Release Lifecycle (Minimum Human Friction)</text>
+  <text x="20" y="61" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" fill="#94A3B8">Automated prep, scoring &amp; monitoring — exactly ONE explicit gate before irreversible pub.dev writes.</text>
+
+  <!-- Autonomous zone highlight -->
+  <rect x="20" y="80" width="521" height="14" rx="4" fill="#0F2E28"/>
+  <text x="280" y="91" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="9.5" font-weight="700" fill="#34D399" letter-spacing="1">AUTONOMOUS (NO PROMPTS)</text>
+
+  <!-- Gate highlight -->
+  <rect x="552" y="80" width="122" height="14" rx="4" fill="#3B2A0C"/>
+  <text x="613" y="91" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="9.5" font-weight="700" fill="#FBBF24" letter-spacing="1">1 GATE</text>
+
+  <!-- Automated post-gate -->
+  <rect x="685" y="80" width="255" height="14" rx="4" fill="#10253B"/>
+  <text x="812" y="91" text-anchor="middle" font-family="'SFMono-Regular', Consolas, monospace" font-size="9.5" font-weight="700" fill="#38BDF8" letter-spacing="1">AUTOMATED PUBLISH &amp; WATCH</text>
+
+  <!-- Step cards -->
+  <!-- 1. Status -->
+  <rect x="20" y="106" width="122" height="118" rx="10" fill="#131C31" stroke="#334155" stroke-width="1.3"/>
+  <text x="32" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#38BDF8">01 · STATUS</text>
+  <text x="32" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Inspect DAG</text>
+  <text x="32" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">Workspace</text>
+  <text x="32" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">waves &amp; live</text>
+  <text x="32" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">version drift</text>
+
+  <line x1="142" y1="165" x2="151" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 2. Bump -->
+  <rect x="153" y="106" width="122" height="118" rx="10" fill="#131C31" stroke="#334155" stroke-width="1.3"/>
+  <text x="165" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#38BDF8">02 · BUMP</text>
+  <text x="165" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Lossless Edit</text>
+  <text x="165" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">yaml_edit keeps</text>
+  <text x="165" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">comments, syncs</text>
+  <text x="165" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">deps &amp; changelog</text>
+
+  <line x1="275" y1="165" x2="284" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 3. Preflight -->
+  <rect x="286" y="106" width="122" height="118" rx="10" fill="#131C31" stroke="#10B981" stroke-width="1.4"/>
+  <text x="298" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#34D399">03 · PREFLIGHT</text>
+  <text x="298" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">10 Gates</text>
+  <text x="298" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">git · fmt · analyze</text>
+  <text x="298" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">test · dry-run</text>
+  <text x="298" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">pana / 160-pt</text>
+
+  <line x1="408" y1="165" x2="417" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 4. Plan -->
+  <rect x="419" y="106" width="122" height="118" rx="10" fill="#131C31" stroke="#334155" stroke-width="1.3"/>
+  <text x="431" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#38BDF8">04 · PLAN</text>
+  <text x="431" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Wave Order</text>
+  <text x="431" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">Exact tags,</text>
+  <text x="431" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">v1 detection &amp;</text>
+  <text x="431" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">publish mode</text>
+
+  <line x1="541" y1="165" x2="550" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 5. Single Confirm Gate -->
+  <rect x="552" y="106" width="122" height="118" rx="10" fill="#271E0A" stroke="#F59E0B" stroke-width="1.8"/>
+  <text x="564" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#FBBF24">05 · APPROVE</text>
+  <text x="564" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#FEF3C7">Confirm Once</text>
+  <text x="564" y="172" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" fill="#FCD34D">--confirm</text>
+  <text x="564" y="189" font-family="-apple-system, sans-serif" font-size="10" fill="#E2E8F0">Prevents accidental</text>
+  <text x="564" y="203" font-family="-apple-system, sans-serif" font-size="10" fill="#E2E8F0">permanent upload</text>
+
+  <line x1="674" y1="165" x2="683" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 6. Publish -->
+  <rect x="685" y="106" width="122" height="118" rx="10" fill="#0F2234" stroke="#0EA5E9" stroke-width="1.4"/>
+  <text x="697" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#38BDF8">06 · PUBLISH</text>
+  <text x="697" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">OIDC / Local</text>
+  <text x="697" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">Push tag for</text>
+  <text x="697" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">GitHub OIDC or</text>
+  <text x="697" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">upload locally</text>
+
+  <line x1="807" y1="165" x2="816" y2="165" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 7. Watch -->
+  <rect x="818" y="106" width="122" height="118" rx="10" fill="#132524" stroke="#10B981" stroke-width="1.4"/>
+  <text x="830" y="128" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="700" fill="#34D399">07 · WATCH</text>
+  <text x="830" y="150" font-family="-apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Verify Live</text>
+  <text x="830" y="170" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">Poll pub.dev</text>
+  <text x="830" y="184" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">until indexed</text>
+  <text x="830" y="198" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94A3B8">+ score &amp; URL</text>
+
+  <!-- Footer legend -->
+  <text x="20" y="254" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" fill="#64748B">Exit codes: 0 ok · 1 err · 2 not found · 3 timeout · 4 gate failed · 5 auth/confirm required · 64 usage</text>
+</svg>

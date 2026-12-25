@@ -19,7 +19,7 @@ jobs:
           - os: macos-14
             target: macos-arm64
             ext: ''
-          - os: macos-13
+          - os: macos-15-intel
             target: macos-x64
             ext: ''
           - os: ubuntu-latest
@@ -40,6 +40,7 @@ jobs:
         run: dart pub get
 
       - name: Compile native executable
+        shell: bash
         run: |
           mkdir -p dist
           dart compile exe bin/pubpilot.dart -o "dist/pubpilot-${{ matrix.target }}${{ matrix.ext }}"

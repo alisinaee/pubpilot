@@ -1,0 +1,4 @@
+# Keep LF everywhere so generated files and formatting match on Windows.
+* text=auto eol=lf
+*.jpg binary
+*.png binary
