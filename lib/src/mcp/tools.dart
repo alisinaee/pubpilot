@@ -154,8 +154,9 @@ class PubpilotMcpTools {
       ws,
       packageName: _optStr(args, 'package'),
     );
-    final env = _optStr(args, 'environment');
-    final tagPattern = _optStr(args, 'tag_pattern');
+    final config = PubpilotConfig.load(ws.rootPath);
+    final env = _optStr(args, 'environment') ?? config.githubEnvironment;
+    final tagPattern = _optStr(args, 'tag_pattern') ?? config.tagPattern;
     final retract = _optStr(args, 'retract_version');
     final replacedBy = _optStr(args, 'replaced_by');
 
@@ -218,10 +219,13 @@ class PubpilotMcpTools {
 
   Future<String> oidcWorkflow(Map<String, Object?> args) async {
     final ws = workspaceResolver.resolve(_path(args));
+    final config = PubpilotConfig.load(ws.rootPath);
     final res = oidcGenerator.generate(
       ws,
       workflowFileName: _optStr(args, 'file') ?? 'publish.yml',
-      githubEnvironment: _optStr(args, 'environment'),
+      tagPattern: config.tagPattern,
+      githubEnvironment:
+          _optStr(args, 'environment') ?? config.githubEnvironment,
       write: _bool(args, 'write'),
       force: _bool(args, 'force'),
     );

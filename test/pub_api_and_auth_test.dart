@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:pubpilot/pubpilot.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 import 'test_helpers.dart';
 
@@ -244,5 +245,84 @@ void main() {
         expect(links.suggestedTagPattern, 'v{{version}}');
       },
     );
+
+    OidcWorkflowResult generate(String? pattern, {String? environment}) =>
+        const OidcWorkflowGenerator().generate(
+          const WorkspaceResolver().resolve(tempDir.path),
+          tagPattern: pattern,
+          githubEnvironment: environment,
+        );
+
+    Map<Object?, Object?> publishJob(OidcWorkflowResult res) =>
+        ((loadYaml(res.yaml) as Map)['jobs'] as Map)['publish'] as Map;
+
+    List<Map<Object?, Object?>> steps(OidcWorkflowResult res) =>
+        (publishJob(res)['steps'] as List).cast<Map<Object?, Object?>>();
+
+    String scripts(OidcWorkflowResult res) =>
+        steps(res).map((s) => s['run'] ?? '').join('\n');
+
+    test('derives single-package trigger from the tag pattern', () {
+      createFixturePackage(tempDir, name: 'demo_pkg');
+      final res = generate('{{name}}-{{version}}', environment: "it's: prod");
+      expect(res.tagTriggers, ['demo_pkg-[0-9]+.[0-9]+.[0-9]+*']);
+      expect(res.yaml, contains("- 'demo_pkg-[0-9]+.[0-9]+.[0-9]+*'"));
+      expect(publishJob(res)['environment'], "it's: prod");
+    });
+
+    test('parses per-package tags according to the pattern', () {
+      createFixtureWorkspace(tempDir);
+      final res = generate('release/{{name}}/{{version}}');
+      expect(res.tagTriggers, [
+        'release/app_ext/[0-9]+.[0-9]+.[0-9]+*',
+        'release/core/[0-9]+.[0-9]+.[0-9]+*',
+      ]);
+      expect(scripts(res), contains('^release/core/([0-9]+'));
+      expect(scripts(res), isNot(contains('%-v*')));
+      expect(scripts(res), isNot(contains(r'${{')));
+    });
+
+    test('generates one lockstep workflow for a shared tag', () {
+      createFixtureWorkspace(tempDir);
+      final res = generate('v{{version}}');
+      expect(res.tagTriggers, ['v[0-9]+.[0-9]+.[0-9]+*']);
+      final run = scripts(res);
+      final core = run.indexOf("release core 'packages/core'");
+      final ext = run.indexOf("release app_ext 'packages/app_ext'");
+      expect(core, isNonNegative);
+      expect(ext, greaterThan(core));
+      expect(run, contains('does not match tag'));
+      expect(run, contains('already on pub.dev'));
+      expect(run, contains(r'seq 1 90'));
+      expect(run, isNot(contains(r'${{')));
+      expect(steps(res).last['env'], {'TAG': r'${{ github.ref_name }}'});
+    });
+
+    test('runs setup-dart before flutter-action for Flutter packages', () {
+      createFixtureWorkspace(tempDir, isFlutter: true);
+      for (final pattern in [null, 'v{{version}}']) {
+        final uses = [for (final s in steps(generate(pattern))) s['uses']];
+        final dart = uses.indexOf('dart-lang/setup-dart@v1');
+        expect(dart, isNonNegative);
+        expect(uses.indexOf('subosito/flutter-action@v2'), greaterThan(dart));
+      }
+    });
+
+    test('rejects tag patterns that could break YAML or inject shell', () {
+      createFixturePackage(tempDir, name: 'demo_pkg');
+      for (final bad in [
+        "v{{version}}'",
+        r'v$(id){{version}}',
+        'v {{version}}',
+        'v{{version}}\n',
+        'latest',
+      ]) {
+        expect(() => generate(bad), throwsA(isA<UsageException>()));
+      }
+      expect(
+        () => generate(null, environment: 'a\nb'),
+        throwsA(isA<UsageException>()),
+      );
+    });
   });
 }

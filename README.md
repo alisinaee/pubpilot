@@ -169,7 +169,7 @@ min_pana_score: 140          # no minimum by default
 require_clean_git: true      # default
 require_changelog: true      # default
 publish_mode: auto           # auto (default) | oidc | local | service-account
-tag_pattern: v{{version}}     # or {{name}}-v{{version}} for multi-package repos
+tag_pattern: v{{version}}     # shared lockstep tag; default for multi-package repos is {{name}}-v{{version}}
 github_environment: pub.dev
 ignore_packages:
   - internal_example

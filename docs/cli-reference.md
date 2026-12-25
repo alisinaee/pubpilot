@@ -64,14 +64,14 @@ Inspects local `pub-credentials.json` metadata (**never** outputs raw tokens), C
 
 ### `auth admin-links [package]`
 Outputs direct `https://pub.dev/packages/<pkg>/admin` deep-links and copy-pasteable config fields for web-cookie-only actions:
-- Enable GitHub Actions OIDC (`--environment`, `--tag-pattern`)
+- Enable GitHub Actions OIDC (`--environment`, `--tag-pattern`; default to config `github_environment`, `tag_pattern`)
 - Enable GCP Service Account
 - Retract version (`--retract-version`, 7-day window)
 - Discontinue package (`--replaced-by`)
 - Manage uploaders & Verified Publisher transfer
 
 ### `oidc init`
-Previews (default) or writes (`--write`) an official tag-triggered `.github/workflows/publish.yml` tailored for single Dart, Flutter, or multi-package workspaces.
+Previews (default) or writes (`--write`) an official tag-triggered `.github/workflows/publish.yml` tailored for single Dart, Flutter, or multi-package workspaces. Triggers follow config `tag_pattern` (a multi-package pattern without `{{name}}` produces one lockstep workflow); the environment comes from `--environment`, else `github_environment`.
 
 ```bash
 pubpilot oidc init
@@ -95,7 +95,7 @@ Runs the 10-point pre-publish gate suite:
 Individual gates can also be skipped with `--skip-dry-run`, `--skip-score`, and `--skip-live-check`.
 
 ### `bump <patch|minor|major|pre|x.y.z> [package]`
-Dry-run preview by default. Pass `--apply` to write changes losslessly via `yaml_edit` (preserving YAML comments), synchronize intra-workspace sibling constraints, and promote `## Unreleased` in `CHANGELOG.md`.
+Dry-run preview by default. Pass `--apply` to write changes losslessly via `yaml_edit` (preserving YAML comments), synchronize intra-workspace sibling constraints, and promote `## Unreleased` in `CHANGELOG.md` (a `--note` is appended after its existing entries).
 
 ```bash
 pubpilot bump patch

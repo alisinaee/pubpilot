@@ -147,3 +147,43 @@ Directory createFixturePackage(
   }
   return dir;
 }
+
+/// Writes a pub workspace with `core` and a dependent `ext` package.
+void createFixtureWorkspace(
+  Directory root, {
+  String? tagPattern,
+  String? githubEnvironment,
+  String coreVersion = '1.1.0',
+  bool isFlutter = false,
+}) {
+  File(p.join(root.path, 'pubspec.yaml')).writeAsStringSync('''
+name: _ws
+publish_to: none
+environment:
+  sdk: ^3.7.0
+workspace:
+  - packages/*
+''');
+  if (tagPattern != null || githubEnvironment != null) {
+    File(p.join(root.path, 'pubpilot.yaml')).writeAsStringSync(
+      [
+        if (tagPattern != null) "tag_pattern: '$tagPattern'",
+        if (githubEnvironment != null)
+          "github_environment: '$githubEnvironment'",
+        '',
+      ].join('\n'),
+    );
+  }
+  createFixturePackage(
+    Directory(p.join(root.path, 'packages', 'core')),
+    name: 'core',
+    version: coreVersion,
+    isFlutter: isFlutter,
+  );
+  createFixturePackage(
+    Directory(p.join(root.path, 'packages', 'app_ext')),
+    name: 'app_ext',
+    version: '1.1.0',
+    dependencies: {'core': '^1.0.0'},
+  );
+}

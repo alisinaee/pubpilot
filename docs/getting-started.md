@@ -117,12 +117,12 @@ publish_mode: auto
 # Tag pattern override:
 # - Default for single package: v{{version}}
 # - Default for multi-package:  {{name}}-v{{version}}
-# A shared v{{version}} tag in monorepos needs a hand-written workflow and a manual
-# tag push (see the OIDC guide); `oidc init` and `publish --mode oidc` do not support it.
+# A multi-package pattern without {{name}} is one shared lockstep tag (see the OIDC guide).
+# Used by `plan`, `publish`, `oidc init` and `auth admin-links`.
 tag_pattern: v{{version}}
 
 # Optional GitHub Actions deployment environment
-# (`oidc init` and `auth admin-links` do not read this; pass --environment to them)
+# (used by `oidc init` and `auth admin-links`; --environment overrides it)
 github_environment: pub.dev
 
 # Exclude extra packages from release waves

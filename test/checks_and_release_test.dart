@@ -191,6 +191,58 @@ workspace:
     );
   });
 
+  group('VersionBumper changelog notes', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('pubpilot_note_');
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    String bump(String changelog, {String? note}) {
+      createFixturePackage(tempDir, name: 'demo_pkg', changelogBody: changelog);
+      final ws = const WorkspaceResolver().resolve(tempDir.path);
+      const VersionBumper().bump(
+        workspace: ws,
+        targets: ws.publishablePackages,
+        spec: 'patch',
+        apply: true,
+        changelogNote: note,
+      );
+      return File(p.join(tempDir.path, 'CHANGELOG.md')).readAsStringSync();
+    }
+
+    const existing =
+        '# Changelog\n\n## Unreleased\n\n- Old.\n\n## 1.0.0\n\n- Initial.\n';
+
+    test('appends an explicit note below existing Unreleased content', () {
+      expect(
+        bump(existing, note: '- New.'),
+        '# Changelog\n\n## Unreleased\n\n## 1.0.1\n\n- Old.\n- New.\n\n'
+        '## 1.0.0\n\n- Initial.\n',
+      );
+    });
+
+    test('adds no default text to existing Unreleased content', () {
+      expect(bump(existing), isNot(contains('Release 1.0.1')));
+    });
+
+    test('treats ### subsections as Unreleased content, with CRLF', () {
+      final result = bump(
+        '## Unreleased\r\n\r\n### Added\r\n\r\n- Old.\r\n',
+        note: '- New.',
+      );
+      expect(
+        result,
+        '## Unreleased\r\n\r\n## 1.0.1\r\n\r\n### Added\r\n\r\n- Old.\r\n'
+        '- New.\r\n',
+      );
+    });
+  });
+
   group('PreflightService & PublisherService', () {
     late Directory tempDir;
 
@@ -352,5 +404,63 @@ workspace:
         );
       },
     );
+
+    test('creates and pushes a shared tag once for all packages', () async {
+      createFixtureWorkspace(tempDir, tagPattern: 'v{{version}}');
+      final ws = const WorkspaceResolver().resolve(tempDir.path);
+      // 1.0.0 exists for preflight; 1.1.0 is live once the tag is pushed.
+      final fakeProc = FakeProcessRunner();
+      final waited = <String>[];
+      final pubClient = PubDevClient(
+        httpClient: MockClient((req) async {
+          final pushed = fakeProc.calls.any(
+            (c) => c.commandLine.startsWith('git push'),
+          );
+          if (pushed) waited.add(req.url.path);
+          return http.Response(
+            jsonEncode({
+              'name': 'core',
+              'latest': {'version': pushed ? '1.1.0' : '1.0.0'},
+              'versions': [
+                {'version': '1.0.0'},
+                if (pushed) {'version': '1.1.0'},
+              ],
+            }),
+            200,
+          );
+        }),
+        cache: DiskCache(enabled: false),
+      );
+      final publisher = PublisherService(
+        preflightService: PreflightService(
+          pubDevClient: pubClient,
+          processRunner: fakeProc,
+        ),
+        pubDevClient: pubClient,
+        authInspector: AuthInspector(processRunner: fakeProc),
+        processRunner: fakeProc,
+      );
+
+      final report = await publisher.publish(
+        workspace: ws,
+        targets: ws.publishablePackages,
+        options: const PublishOptions(mode: 'oidc', confirm: true),
+        env: const {},
+      );
+
+      expect(report.outcomes.map((o) => o.packageName), ['core', 'app_ext']);
+      expect(report.outcomes.map((o) => o.status).toSet(), {'tag_pushed'});
+      expect(waited, contains('/api/packages/core'));
+      final git = [
+        for (final c in fakeProc.calls)
+          if (c.executable == 'git' &&
+              (c.arguments.first == 'tag' || c.arguments.first == 'push'))
+            c.commandLine,
+      ];
+      expect(git, [
+        'git tag -a v1.1.0 -m Release core 1.1.0, app_ext 1.1.0',
+        'git push origin v1.1.0',
+      ]);
+    });
   });
 }

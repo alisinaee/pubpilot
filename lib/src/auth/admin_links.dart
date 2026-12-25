@@ -57,11 +57,14 @@ class AdminLinksGenerator {
     final slug =
         WorkspaceResolver.extractGitHubSlug(package.repository ?? '') ??
         workspace.gitRemoteSlug;
-    final tagPattern =
-        tagPatternOverride ??
-        (workspace.isMultiPackage
-            ? '${package.name}-v{{version}}'
-            : 'v{{version}}');
+    // pub.dev tag patterns only know `{{version}}`, so expand `{{name}}` here.
+    final tagPattern = (tagPatternOverride ??
+            (workspace.isMultiPackage
+                ? '{{name}}-v{{version}}'
+                : 'v{{version}}'))
+        .replaceAll('{{name}}', package.name);
+    final environment =
+        (githubEnvironment?.isEmpty ?? true) ? null : githubEnvironment;
     final adminUrl = '$cleanBase/packages/${package.name}/admin';
     final pkgUrl = '$cleanBase/packages/${package.name}';
 
@@ -71,7 +74,7 @@ class AdminLinksGenerator {
       packageUrl: pkgUrl,
       githubRepository: slug,
       suggestedTagPattern: tagPattern,
-      githubEnvironment: githubEnvironment,
+      githubEnvironment: environment,
       actions: {
         'enable_github_oidc': {
           'url': adminUrl,
@@ -80,7 +83,7 @@ class AdminLinksGenerator {
           'fields': {
             'Repository': slug ?? '<owner>/<repo>',
             'Tag pattern': tagPattern,
-            if (githubEnvironment != null) 'Environment': githubEnvironment,
+            if (environment != null) 'Environment': environment,
           },
           'requirement':
               'Package must have been published at least once manually via `dart pub publish`.',

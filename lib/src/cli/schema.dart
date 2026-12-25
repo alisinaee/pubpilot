@@ -94,6 +94,8 @@ Map<String, Object?> buildCliSchema() => {
       'options': {
         '--environment': 'Optional GitHub Actions environment name.',
         '--tag-pattern': 'Override suggested tag pattern.',
+        '--retract-version': 'Version to highlight in retract instructions.',
+        '--replaced-by': 'Replacement package name when discontinuing.',
       },
     },
     {

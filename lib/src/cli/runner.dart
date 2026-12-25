@@ -501,16 +501,17 @@ class _AuthAdminLinksSubcommand extends _PubpilotCommand {
       ws,
       packageName: pkgArg,
     );
-    final gen = AdminLinksGenerator(
-      baseUrl: PubpilotConfig.load(ws.rootPath, env: ctx.env).pubHostedUrl,
-    );
+    final config = PubpilotConfig.load(ws.rootPath, env: ctx.env);
+    final gen = AdminLinksGenerator(baseUrl: config.pubHostedUrl);
     final bundles = [
       for (final pkg in targets)
         gen.generate(
           package: pkg,
           workspace: ws,
-          tagPatternOverride: argResults!.option('tag-pattern'),
-          githubEnvironment: argResults!.option('environment'),
+          tagPatternOverride:
+              argResults!.option('tag-pattern') ?? config.tagPattern,
+          githubEnvironment:
+              argResults!.option('environment') ?? config.githubEnvironment,
           versionToRetract: argResults!.option('retract-version'),
           replacedBy: argResults!.option('replaced-by'),
         ),
@@ -573,10 +574,13 @@ class _OidcInitSubcommand extends _PubpilotCommand {
   @override
   Future<int> run() async {
     final ws = ctx.workspaceResolver.resolve(targetPath);
+    final config = PubpilotConfig.load(ws.rootPath, env: ctx.env);
     final res = const OidcWorkflowGenerator().generate(
       ws,
       workflowFileName: argResults!.option('file') ?? 'publish.yml',
-      githubEnvironment: argResults!.option('environment'),
+      tagPattern: config.tagPattern,
+      githubEnvironment:
+          argResults!.option('environment') ?? config.githubEnvironment,
       write: argResults!.flag('write'),
       force: argResults!.flag('force'),
     );

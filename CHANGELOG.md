@@ -2,6 +2,15 @@
 
 All notable changes to `pubpilot` are documented in this file.
 
+## 0.1.1
+
+- New README with a hero image, diagrams and example agent prompts, plus guides for getting started, the CLI, MCP and agents, and OIDC publishing. Screenshots now show on pub.dev.
+- `oidc init`, `auth admin-links` and their MCP tools now use `tag_pattern` and `github_environment` from config.
+- Shared lockstep tags (such as `v{{version}}`) now work in multi-package workspaces: `oidc init` generates one ordered workflow, and `publish --mode oidc` creates each tag once.
+- Generated Flutter workflows now run `dart-lang/setup-dart`, which sets up the pub.dev OIDC token.
+- `bump --note` is no longer dropped when `## Unreleased` already has entries, and `###` subsections and CRLF files are handled.
+- `schema --json` now lists `--retract-version` and `--replaced-by` for `auth admin-links`.
+
 ## 0.1.0
 
 - Initial release of `pubpilot` — unified pure-Dart Pub.dev Maintainer & Publisher CLI and MCP server.

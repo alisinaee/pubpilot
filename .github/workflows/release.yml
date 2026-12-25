@@ -97,5 +97,12 @@ jobs:
           dart analyze --fatal-infos
           dart test
 
-      - name: Publish to pub.dev
-        run: dart pub publish --force
+      - name: Publish to pub.dev (skipped when the version is already live)
+        run: |
+          VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)"
+          CODE="$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/pubpilot/versions/$VERSION")"
+          if [ "$CODE" = 200 ]; then
+            echo "pubpilot $VERSION is already on pub.dev"
+          else
+            dart pub publish --force
+          fi

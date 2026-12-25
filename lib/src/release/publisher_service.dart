@@ -282,6 +282,8 @@ class PublisherService {
     }
 
     final outcomes = <PackagePublishOutcome>[];
+    // A shared pattern (no `{{name}}`) maps several packages to one tag.
+    final pushedTags = <String>{};
 
     for (var w = 0; w < orderedWaves.length; w++) {
       final wave = orderedWaves[w];
@@ -298,13 +300,25 @@ class PublisherService {
         final report = preflightByName[pkg.name]!;
 
         if (mode == 'oidc') {
-          await _createAndPushTag(
-            workspace.rootPath,
-            tag: tag,
-            packageName: pkg.name,
-            version: ver,
-            remote: options.remote,
-          );
+          if (pushedTags.add(tag)) {
+            final sharing = [
+              for (final other in orderedWaves.expand((w) => w))
+                if (resolvedModes[other.name] == 'oidc' &&
+                    ReleasePlanner.formatTag(
+                          workspace,
+                          other,
+                          tagPatternOverride: cfg.tagPattern,
+                        ) ==
+                        tag)
+                  '${other.name} ${other.version ?? '0.0.0'}',
+            ];
+            await _createAndPushTag(
+              workspace.rootPath,
+              tag: tag,
+              message: 'Release ${sharing.join(', ')}',
+              remote: options.remote,
+            );
+          }
           WatchResult? watch;
           if (options.watch || hasMoreWaves) {
             watch = await pubDevClient.waitForVersion(
@@ -410,13 +424,12 @@ class PublisherService {
   Future<void> _createAndPushTag(
     String rootPath, {
     required String tag,
-    required String packageName,
-    required String version,
+    required String message,
     required String remote,
   }) async {
     final tagRes = await processRunner.run(
       'git',
-      ['tag', '-a', tag, '-m', 'Release $packageName $version'],
+      ['tag', '-a', tag, '-m', message],
       workingDirectory: rootPath,
       timeout: const Duration(seconds: 30),
     );

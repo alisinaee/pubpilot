@@ -196,6 +196,110 @@ void main() {
     );
   });
 
+  group('config and schema consistency', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('pubpilot_cfg_');
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    PubDevClient client() => PubDevClient(
+      httpClient: MockClient((_) async => http.Response('Not Found', 404)),
+      cache: DiskCache(enabled: false),
+    );
+
+    test('CLI and MCP read tag_pattern and github_environment', () async {
+      createFixtureWorkspace(
+        tempDir,
+        tagPattern: '{{name}}/{{version}}',
+        githubEnvironment: 'from-config',
+      );
+      final out = StringBuffer();
+      final cli = PubpilotCli(
+        io: CliIo(out: out, err: StringBuffer()),
+        processRunner: FakeProcessRunner(),
+        pubDevClient: client(),
+        env: const {},
+      );
+      final tools = PubpilotMcpTools(
+        defaultPath: '.',
+        pubDevClient: client(),
+        processRunner: FakeProcessRunner(),
+      );
+      Future<Map<String, Object?>> runCli(List<String> args) async {
+        out.clear();
+        final code = await cli.run([...args, '--path', tempDir.path, '--json']);
+        expect(code, ExitCodes.ok);
+        return jsonDecode(out.toString()) as Map<String, Object?>;
+      }
+
+      void expectConfig(Map<String, Object?> links, String environment) {
+        final core = (links['packages']! as List)
+            .cast<Map<String, Object?>>()
+            .firstWhere((b) => b['package'] == 'core');
+        final suggested = core['suggestedOidcConfig'] as Map<String, Object?>;
+        expect(suggested['tagPattern'], 'core/{{version}}');
+        expect(suggested['environment'], environment);
+      }
+
+      void expectWorkflow(Map<String, Object?> res, String environment) {
+        expect(res['tagTriggers'], contains('core/[0-9]+.[0-9]+.[0-9]+*'));
+        expect(res['yaml'], contains('environment: $environment\n'));
+      }
+
+      expectWorkflow(await runCli(['oidc', 'init']), 'from-config');
+      expectWorkflow(
+        await runCli(['oidc', 'init', '--environment', 'flag']),
+        'flag',
+      );
+      expectConfig(await runCli(['auth', 'admin-links']), 'from-config');
+
+      final path = {'path': tempDir.path};
+      Map<String, Object?> decode(String s) =>
+          jsonDecode(s) as Map<String, Object?>;
+      expectWorkflow(decode(await tools.oidcWorkflow(path)), 'from-config');
+      expectWorkflow(
+        decode(await tools.oidcWorkflow({...path, 'environment': 'arg'})),
+        'arg',
+      );
+      expectConfig(decode(await tools.adminLinks(path)), 'from-config');
+    });
+
+    test('schema lists exactly the flags of every command', () async {
+      final cli = PubpilotCli(
+        io: CliIo(out: StringBuffer(), err: StringBuffer()),
+        processRunner: FakeProcessRunner(),
+        pubDevClient: client(),
+        env: const {},
+      );
+      const common = {'help', 'path', 'json', 'no-cache'};
+      for (final command in buildCliSchema()['commands']! as List) {
+        final entry = command as Map;
+        final name = entry['name'] as String;
+        final help = StringBuffer();
+        await runZoned(
+          () => cli.run([...name.split(' '), '--help']),
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => help.writeln(line),
+          ),
+        );
+        expect(help.toString(), contains('Usage: pubpilot $name'));
+        final actual = {
+          for (final m in RegExp(
+            r'^\s*(?:-\w, )?--(?:\[no-\])?([a-z0-9-]+)',
+            multiLine: true,
+          ).allMatches(help.toString()))
+            if (!common.contains(m.group(1))) '--${m.group(1)}',
+        };
+        expect((entry['options'] as Map).keys.toSet(), actual, reason: name);
+      }
+    });
+  });
+
   group('PubpilotMcpServer (in-memory JSON-RPC)', () {
     late Directory tempDir;
 

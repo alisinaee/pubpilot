@@ -43,7 +43,7 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 | `doctor` | Inspect Dart/Flutter SDK, git, `pana`, auth state, and workspace layout |
 | `workspace_status` | Workspace packages, topological publish waves, dependency issues, and live pub.dev drift |
 | `auth_status` | Safe `pub-credentials.json` metadata (no tokens), CI env, and OIDC workflow detection |
-| `admin_links` | Direct `pub.dev/packages/<pkg>/admin` URLs and copy-pasteable config fields |
+| `admin_links` | Direct `pub.dev/packages/<pkg>/admin` URLs and copy-pasteable config fields (defaults from `tag_pattern` / `github_environment`) |
 | `package_health` | Live score, 30-day downloads, likes, verified publisher, versions, and advisories |
 | `pub_search` | Search pub.dev with enriched latest versions and scores |
 | `preflight_check` | Full 10-point pre-publish gate suite + `pana` / 160-pt static rubric |
@@ -53,7 +53,7 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 ### Mutating / Gated Tools (3)
 | Tool | Default Safety | Purpose |
 | :--- | :--- | :--- |
-| `oidc_workflow` | `write: false` (preview) | Preview or generate `.github/workflows/publish.yml` |
+| `oidc_workflow` | `write: false` (preview) | Preview or generate `.github/workflows/publish.yml` using config `tag_pattern` and `github_environment` |
 | `bump_version` | `dry_run: true` (preview) | Lossless `yaml_edit` version bump, sibling dep sync, and `CHANGELOG.md` update |
 | `publish_package` | Without `--allow-publish`, only `dry_run: true` calls are accepted; a live publish also needs `confirm: true` (`dry_run` defaults to `false`) | Execute gated release (`auto`, `oidc`, `local`, or `service-account`) |
 

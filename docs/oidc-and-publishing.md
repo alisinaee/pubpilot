@@ -35,7 +35,7 @@
    ```bash
    pubpilot auth admin-links
    ```
-   `admin-links` does not read `tag_pattern` or `github_environment` from config; pass `--tag-pattern` / `--environment` if you override them.
+   `oidc init` and `admin-links` read `tag_pattern` and `github_environment` from config. `admin-links --tag-pattern` / `--environment` override them; `oidc init` accepts `--environment`.
 
 4. **Link on pub.dev (once per package):**
    Open `https://pub.dev/packages/<pkg>/admin` → **Automated publishing** → **Enable publishing from GitHub Actions**, paste the exact **Repository** (`owner/repo`), **Tag pattern** (`v{{version}}` or `<pkg>-v{{version}}`), and optional **Environment**.
@@ -52,4 +52,10 @@
 ## Multi-Package Tag Patterns
 
 - **Per-package tags (default for multi-package repos):** `<pkg>-v{{version}}` (e.g., `my_core-v1.2.0`). Ideal when packages version independently.
-- **Shared lockstep tag (e.g., [`logspy`](https://github.com/alisinaee/logspy)):** `tag_pattern: v{{version}}` in `pubpilot.yaml` changes the tags shown by `plan` and `publish`, but `oidc init` still generates `<pkg>-v*` triggers, and `publish --mode oidc` creates one tag per package (a shared name fails on the second). For lockstep releases, write the workflow yourself and push the single tag manually (`git tag v1.2.0 && git push origin v1.2.0`).
+- **Shared lockstep tag (e.g., [`logspy`](https://github.com/alisinaee/logspy)):** `tag_pattern: v{{version}}` in `pubpilot.yaml`. `oidc init` generates one workflow with one trigger. It goes through publishable packages in publish-wave order, skips those whose `pubspec.yaml` version differs from the tag or is already on pub.dev, publishes the rest, and waits up to about 15 minutes for each to become live before the next. `publish --mode oidc` creates and pushes each distinct tag once.
+
+The tag releases **every** package at that version, even if you passed one package to `publish`. Set the same tag pattern (`v{{version}}`) on each package's pub.dev admin page.
+
+A tag pattern must contain `{{version}}` once, may contain `{{name}}`, and otherwise only letters, digits, `_`, `.`, `/` and `-`. Re-run `pubpilot oidc init --write --force` after changing it.
+
+Flutter workflows run `dart-lang/setup-dart` (which configures the pub.dev OIDC token) before `subosito/flutter-action`.

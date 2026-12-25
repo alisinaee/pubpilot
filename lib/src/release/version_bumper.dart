@@ -261,7 +261,7 @@ class VersionBumper {
 
     // Promote `## Unreleased` if present.
     final unreleased = RegExp(
-      r'^(##\s+)\[?Unreleased\]?[ \t]*$',
+      r'^(##\s+)\[?Unreleased\]?[ \t]*(?=\r?$)',
       multiLine: true,
       caseSensitive: false,
     );
@@ -269,25 +269,38 @@ class VersionBumper {
     if (match != null) {
       final headingPrefix = match.group(1)!;
       final after = existing.substring(match.end);
+      // `### Added`-style subsections belong to the section; `### 1.0.0` does not.
       final nextHeading = RegExp(
-        r'^#{1,3}\s+',
+        r'^(?:#{1,2}\s+|###\s+\[?v?\d)',
         multiLine: true,
       ).firstMatch(after);
-      final sectionBody =
-          (nextHeading == null ? after : after.substring(0, nextHeading.start))
-              .trim();
-      if (sectionBody.isNotEmpty) {
+      final section =
+          nextHeading == null ? after : after.substring(0, nextHeading.start);
+      final nl = existing.contains('\r\n') ? '\r\n' : '\n';
+      final heading =
+          '${headingPrefix}Unreleased$nl$nl$headingPrefix$newVersion';
+      if (section.trim().isEmpty) {
         return existing.replaceRange(
           match.start,
           match.end,
-          '${headingPrefix}Unreleased\n\n$headingPrefix$newVersion',
+          '$heading$nl$nl$defaultNote',
         );
       }
-      return existing.replaceRange(
-        match.start,
-        match.end,
-        '${headingPrefix}Unreleased\n\n$headingPrefix$newVersion\n\n$defaultNote',
-      );
+      var updated = existing;
+      if (note != null) {
+        // Keep bullets in one list; separate anything else by a blank line.
+        final bullet = RegExp(r'^\s*[-*+]\s');
+        final body = section.trimRight();
+        final sameList =
+            bullet.hasMatch(note) && bullet.hasMatch(body.split('\n').last);
+        final end = match.end + body.length;
+        updated = existing.replaceRange(
+          end,
+          end,
+          '${sameList ? nl : '$nl$nl'}$note',
+        );
+      }
+      return updated.replaceRange(match.start, match.end, heading);
     }
 
     // Insert before first `## ` heading, or right after `# Changelog`.

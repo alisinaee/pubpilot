@@ -2,7 +2,7 @@ name: pubpilot
 description: >-
   Pub.dev maintainer and publisher CLI and MCP server for humans and AI agents.
   Audit scores, orchestrate workspace releases, set up OIDC, and publish safely.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/alisinaee/pubpilot
 repository: https://github.com/alisinaee/pubpilot
 issue_tracker: https://github.com/alisinaee/pubpilot/issues
@@ -12,6 +12,12 @@ topics:
   - cli
   - ai
   - devtools
+
+screenshots:
+  - description: 'The preflight gate checks a package before it is published.'
+    path: screenshots/cli-showcase.png
+  - description: 'The release lifecycle, with one confirmation before publishing.'
+    path: screenshots/release-lifecycle.png
 
 platforms:
   linux:
