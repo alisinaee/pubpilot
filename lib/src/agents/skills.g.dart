@@ -33,7 +33,11 @@ Inspect each returned section:
 5. **`dry_run`**: Review `includedFiles`, `totalCompressedBytes`, warnings, and errors — verify no secrets, `.env`, or large build artifacts leaked into the archive.
 6. **`score`**: Address every item in `score.recommendations` until target score is met.
 
-## Step 3: Live Pub.dev Fleet Health & Advisories
+## Step 3: Dependencies, Live Fleet Health & Advisories
+
+Check for outdated, discontinued, retracted, or advisory-affected dependencies:
+- MCP: `check_outdated` (`direct_only: true` for focused upgrades)
+- CLI: `pubpilot outdated --json`
 
 For already-published packages:
 - MCP: `package_health` (`all: true` or `package: "<name>"`)
@@ -79,16 +83,18 @@ pubpilot status --json
 pubpilot auth status --json
 pubpilot auth admin-links [package] --json
 
-# 2. Live pub.dev health & search
+# 2. Live pub.dev health, outdated deps & search
 pubpilot health [package | --all] --json
+pubpilot outdated [package] [--direct-only] --json
 pubpilot search "<query>" --limit 10 --json
 
 # 3. Pre-publish checks (git, pubspec, deps, changelog, format, analyze, test, dry-run, pana/rubric, live)
 pubpilot preflight [package] --json
 pubpilot preflight --allow-dirty --skip-tests --json
 
-# 4. Version bump & CHANGELOG update (dry-run by default; --apply writes files)
-pubpilot bump patch --json
+# 4. Draft release notes & bump version/CHANGELOG (dry-run by default; --apply writes files)
+pubpilot notes [package] [--date] [--format github] --json
+pubpilot bump patch --from-git --json
 pubpilot bump minor --apply --note "- Add new feature." --json
 
 # 5. GitHub OIDC workflow setup
@@ -194,11 +200,15 @@ Check:
 - `dependencyIssues` and `hasCycle` (must be empty/false).
 - Local version vs `latestPublishedVersion`.
 
-## Step 2: Bump Version & Changelog (when needed)
+## Step 2: Draft Notes, Bump Version & Changelog (when needed)
 
-Preview first (`dry_run: true` by default):
+Draft categorized release notes from Conventional Commits since the last tag:
+- MCP: `draft_release_notes` (`include_date: true`)
+- CLI: `pubpilot notes --date --json`
+
+Preview the bump first (`dry_run: true` by default):
 - MCP: `bump_version` (`spec: "patch" | "minor" | "major" | "x.y.z"`, `dry_run: true`)
-- CLI: `pubpilot bump patch --json`
+- CLI: `pubpilot bump patch --from-git --json`
 
 Once verified, apply losslessly (`yaml_edit` preserves `pubspec.yaml` comments and syncs sibling constraints):
 - MCP: `bump_version` (`spec: "..."`, `dry_run: false`, `note: "- Summary of changes."`)

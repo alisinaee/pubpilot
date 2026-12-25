@@ -9,6 +9,7 @@ import '../auth/admin_links.dart';
 import '../auth/auth_inspector.dart';
 import '../auth/oidc_generator.dart';
 import '../checks/doctor_service.dart';
+import '../checks/outdated_service.dart';
 import '../checks/preflight_service.dart';
 import '../core/config.dart';
 import '../core/disk_cache.dart';
@@ -22,6 +23,7 @@ import '../mcp/tools.dart';
 import '../pub_api/models.dart';
 import '../pub_api/pub_dev_client.dart';
 import '../release/publisher_service.dart';
+import '../release/release_notes.dart';
 import '../release/release_planner.dart';
 import '../release/version_bumper.dart';
 import '../workspace/workspace_resolver.dart';
@@ -196,6 +198,8 @@ class PubpilotCli {
       ..addCommand(_AuthCommand(() => _activeContext))
       ..addCommand(_OidcCommand(() => _activeContext))
       ..addCommand(_PreflightCommand(() => _activeContext))
+      ..addCommand(_OutdatedCommand(() => _activeContext))
+      ..addCommand(_NotesCommand(() => _activeContext))
       ..addCommand(_BumpCommand(() => _activeContext))
       ..addCommand(_PlanCommand(() => _activeContext))
       ..addCommand(_PublishCommand(() => _activeContext))
@@ -687,6 +691,12 @@ class _BumpCommand extends _PubpilotCommand {
       )
       ..addOption('note', help: 'Changelog bullet note for the new version.')
       ..addFlag(
+        'from-git',
+        negatable: false,
+        help:
+            'Draft changelog bullets from Conventional Commits since last tag.',
+      )
+      ..addFlag(
         'no-changelog',
         negatable: false,
         help: 'Skip updating CHANGELOG.md.',
@@ -725,6 +735,23 @@ class _BumpCommand extends _PubpilotCommand {
       packageName: pkgArg,
     );
 
+    var note = argResults!.option('note');
+    if ((note == null || note.trim().isEmpty) && argResults!.flag('from-git')) {
+      final drafted = await ReleaseNotesGenerator(
+        processRunner: ctx.processRunner,
+      ).generate(
+        workspace: ws,
+        package: targets.length == 1 ? targets.first : null,
+        version: 'next',
+      );
+      final lines =
+          drafted.markdown
+              .split('\n')
+              .where((l) => l.startsWith('- '))
+              .toList();
+      if (lines.isNotEmpty) note = lines.join('\n');
+    }
+
     final res = const VersionBumper().bump(
       workspace: ws,
       targets: targets,
@@ -732,11 +759,112 @@ class _BumpCommand extends _PubpilotCommand {
       apply: argResults!.flag('apply'),
       syncInternalDeps: !argResults!.flag('no-sync-deps'),
       updateChangelog: !argResults!.flag('no-changelog'),
-      changelogNote: argResults!.option('note'),
+      changelogNote: note,
       preId: argResults!.option('pre-id') ?? 'dev',
     );
     ctx.io.writeln(
       isJson ? CliRenderer.json(res.toJson()) : CliRenderer.bump(res),
+    );
+    return ExitCodes.ok;
+  }
+}
+
+class _OutdatedCommand extends _PubpilotCommand {
+  _OutdatedCommand(super.getCtx) {
+    argParser
+      ..addFlag(
+        'direct-only',
+        negatable: false,
+        help: 'Show only direct and dev dependencies.',
+      )
+      ..addFlag(
+        'no-transitive',
+        negatable: false,
+        help: 'Hide transitive dependencies.',
+      );
+  }
+
+  @override
+  String get name => 'outdated';
+
+  @override
+  String get description =>
+      'Audit outdated, discontinued, retracted, or advisory-affected dependencies.';
+
+  @override
+  Future<int> run() async {
+    final ws = ctx.workspaceResolver.resolve(targetPath);
+    final pkgArg = argResults!.rest.isNotEmpty ? argResults!.rest.first : null;
+    final pkg =
+        pkgArg != null
+            ? ctx.workspaceResolver.selectSinglePackage(ws, packageName: pkgArg)
+            : null;
+    final report = await OutdatedService(
+      processRunner: ctx.processRunner,
+    ).check(
+      workspace: ws,
+      package: pkg,
+      directOnly: argResults!.flag('direct-only'),
+      includeTransitive: !argResults!.flag('no-transitive'),
+    );
+    ctx.io.writeln(
+      isJson ? CliRenderer.json(report.toJson()) : CliRenderer.outdated(report),
+    );
+    return report.riskCount > 0 ? ExitCodes.gateFailed : ExitCodes.ok;
+  }
+}
+
+class _NotesCommand extends _PubpilotCommand {
+  _NotesCommand(super.getCtx) {
+    argParser
+      ..addOption('since', help: 'Base git ref/tag (default: latest git tag).')
+      ..addOption('version', help: 'Version heading for drafted release notes.')
+      ..addOption(
+        'format',
+        defaultsTo: 'markdown',
+        allowed: const ['markdown', 'github'],
+        help: 'Output format: markdown (Keep a Changelog) or github.',
+      )
+      ..addFlag(
+        'date',
+        negatable: false,
+        help: 'Append ISO date (YYYY-MM-DD) to heading.',
+      )
+      ..addFlag(
+        'include-internal',
+        negatable: false,
+        help: 'Include chore/ci/style/test/build commits.',
+      );
+  }
+
+  @override
+  String get name => 'notes';
+
+  @override
+  String get description =>
+      'Draft categorized Keep a Changelog / GitHub release notes from git commits.';
+
+  @override
+  Future<int> run() async {
+    final ws = ctx.workspaceResolver.resolve(targetPath);
+    final pkgArg = argResults!.rest.isNotEmpty ? argResults!.rest.first : null;
+    final pkg =
+        pkgArg != null
+            ? ctx.workspaceResolver.selectSinglePackage(ws, packageName: pkgArg)
+            : null;
+    final res = await ReleaseNotesGenerator(
+      processRunner: ctx.processRunner,
+    ).generate(
+      workspace: ws,
+      package: pkg,
+      version: argResults!.option('version'),
+      sinceRef: argResults!.option('since'),
+      includeDate: argResults!.flag('date'),
+      includeInternal: argResults!.flag('include-internal'),
+      format: argResults!.option('format') ?? 'markdown',
+    );
+    ctx.io.writeln(
+      isJson ? CliRenderer.json(res.toJson()) : CliRenderer.releaseNotes(res),
     );
     return ExitCodes.ok;
   }

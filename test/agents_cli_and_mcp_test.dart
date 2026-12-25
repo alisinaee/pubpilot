@@ -313,7 +313,7 @@ void main() {
     });
 
     test(
-      'exposes 12 tools, 4 prompts, 5 embedded resources, and enforces publish safety gate',
+      'exposes 14 tools, 4 prompts, 5 embedded resources, and enforces publish safety gate',
       () async {
         final clientToServer = StreamController<String>();
         final serverToClient = StreamController<String>();
@@ -391,15 +391,17 @@ void main() {
         expect(init.serverInfo.name, 'pubpilot');
         connection.notifyInitialized();
 
-        // Verify all 12 tools registered.
+        // Verify all 14 tools registered.
         final listedTools = await connection.listTools(ListToolsRequest());
-        expect(listedTools.tools.length, 12);
+        expect(listedTools.tools.length, 14);
         expect(
           listedTools.tools.map((t) => t.name),
           containsAll([
             'doctor',
             'workspace_status',
             'preflight_check',
+            'check_outdated',
+            'draft_release_notes',
             'bump_version',
             'publish_package',
           ]),

@@ -172,6 +172,47 @@ base class PubpilotMcpServer extends MCPServer
       tools.preflightCheck,
     );
     _addTool(
+      'check_outdated',
+      'Audit outdated, discontinued, retracted, or advisory-affected dependencies '
+          'using `pub outdated --json`.',
+      Schema.object(
+        properties: {
+          'path': pathProp,
+          'package': packageProp,
+          'direct_only': Schema.bool(
+            description: 'Only include direct and dev dependencies.',
+          ),
+          'no_transitive': Schema.bool(
+            description: 'Exclude transitive dependencies.',
+          ),
+        },
+      ),
+      tools.checkOutdated,
+    );
+    _addTool(
+      'draft_release_notes',
+      'Draft categorized Keep a Changelog or GitHub release notes from '
+          'Conventional Commits since the last git tag (or custom ref).',
+      Schema.object(
+        properties: {
+          'path': pathProp,
+          'package': packageProp,
+          'since': Schema.string(
+            description: 'Base git ref or tag (default: latest git tag).',
+          ),
+          'version': Schema.string(description: 'Version heading override.'),
+          'format': Schema.string(description: 'markdown (default) or github.'),
+          'include_date': Schema.bool(
+            description: 'Include YYYY-MM-DD in heading.',
+          ),
+          'include_internal': Schema.bool(
+            description: 'Include chore/ci/style/test/build commits.',
+          ),
+        },
+      ),
+      tools.draftReleaseNotes,
+    );
+    _addTool(
       'release_plan',
       'Compute deterministic topological publish waves, exact Git tags, '
           'first-publish warnings, and recommended publish mode per package.',

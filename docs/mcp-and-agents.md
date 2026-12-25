@@ -35,9 +35,9 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 
 ---
 
-## MCP Tools (12)
+## MCP Tools (14)
 
-### Read-Only Tools (9)
+### Read-Only Tools (11)
 | Tool | Purpose |
 | :--- | :--- |
 | `doctor` | Inspect Dart/Flutter SDK, git, `pana`, auth state, and workspace layout |
@@ -46,7 +46,9 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 | `admin_links` | Direct `pub.dev/packages/<pkg>/admin` URLs and copy-pasteable config fields (defaults from `tag_pattern` / `github_environment`) |
 | `package_health` | Live score, 30-day downloads, likes, verified publisher, versions, and advisories |
 | `pub_search` | Search pub.dev with enriched latest versions and scores |
-| `preflight_check` | Full 10-point pre-publish gate suite + `pana` / 160-pt static rubric |
+| `preflight_check` | Full 10-point pre-publish gate suite + `pana` / 2026 static 160-pt rubric |
+| `check_outdated` | Audit outdated, discontinued, retracted, and advisory-affected dependencies |
+| `draft_release_notes` | Draft categorized *Keep a Changelog* or GitHub release notes from Conventional Commits |
 | `release_plan` | Wave-ordered release plan, git tags, v1 warnings, and recommended modes |
 | `watch_version` | Poll pub.dev until a newly published version (and optional score) is live |
 

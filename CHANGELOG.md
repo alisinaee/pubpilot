@@ -2,6 +2,19 @@
 
 All notable changes to `pubpilot` are documented in this file.
 
+## 0.2.0
+
+### Added
+- **`pubpilot outdated` (CLI) & `check_outdated` (MCP):** Audits outdated, discontinued, retracted, and advisory-affected dependencies via `pub outdated --json` (returning exit code `4` on risk findings).
+- **`pubpilot notes` (CLI) & `draft_release_notes` (MCP):** Drafts categorized *Keep a Changelog* or GitHub release notes from Conventional Commits (`feat`, `fix`, `perf`/`refactor`/`docs`, `!` breaking) with optional `--date` and compare URLs; added `--from-git` to `pubpilot bump`.
+- **2026 static rubric checks:** Added HTTPS-only URL checks (including `funding`), `dartdoc` public-type coverage (≥ 20%), Wasm readiness scan (flags `dart:html`, `dart:js`, `dart:js_util`), Swift Package Manager `Package.swift` check for iOS/macOS Flutter plugins, strict `topics` regex validation, and `screenshots` existence/format/4 MB checks.
+
+### Changed
+- Upgraded generated GitHub Actions OIDC templates and repo workflows to Node.js 24 actions (`actions/checkout@v6`, `actions/upload-artifact@v6`, `actions/download-artifact@v7`).
+- Isolated `macos-arm64` release build in `.github/workflows/release.yml` so Apple Silicon queue saturation never blocks `linux-x64`, `macos-x64`, and `windows-x64` GitHub Releases.
+- Added grouped weekly `.github/dependabot.yml` updates for `pub` and `github-actions`.
+- Dark-padded `screenshots/cli-showcase.png` so pub.dev's `190x190` sidebar thumbnail blends cleanly in dark mode.
+
 ## 0.1.1
 
 - New README with a hero image, diagrams and example agent prompts, plus guides for getting started, the CLI, MCP and agents, and OIDC publishing. Screenshots now show on pub.dev.

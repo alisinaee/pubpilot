@@ -130,6 +130,32 @@ Map<String, Object?> buildCliSchema() => {
       },
     },
     {
+      'name': 'outdated',
+      'mutates': false,
+      'usage': 'pubpilot outdated [package] [--direct-only] [--no-transitive]',
+      'description':
+          'Audit outdated, discontinued, retracted, or advisory-affected dependencies via pub outdated --json.',
+      'options': {
+        '--direct-only': 'Show only direct and dev dependencies.',
+        '--no-transitive': 'Exclude transitive dependencies.',
+      },
+    },
+    {
+      'name': 'notes',
+      'mutates': false,
+      'usage':
+          'pubpilot notes [package] [--since <ref>] [--version <ver>] [--format markdown|github] [--date]',
+      'description':
+          'Draft categorized Keep a Changelog / GitHub release notes from Conventional Commits.',
+      'options': {
+        '--since': 'Base git ref or tag (defaults to latest git tag).',
+        '--version': 'Version heading override.',
+        '--format': 'markdown (default) or github.',
+        '--date': 'Append YYYY-MM-DD to heading.',
+        '--include-internal': 'Include chore/ci/style/test/build commits.',
+      },
+    },
+    {
       'name': 'bump',
       'mutates': true,
       'usage':
@@ -139,6 +165,8 @@ Map<String, Object?> buildCliSchema() => {
       'options': {
         '--apply': 'Write changes to disk (dry-run preview when omitted).',
         '--note': 'Release note line inserted into CHANGELOG.md.',
+        '--from-git':
+            'Draft changelog bullets from Conventional Commits since last tag.',
         '--no-changelog': 'Do not modify CHANGELOG.md.',
         '--no-sync-deps':
             'Do not synchronize intra-workspace sibling constraints.',

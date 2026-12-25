@@ -24,11 +24,15 @@ Check:
 - `dependencyIssues` and `hasCycle` (must be empty/false).
 - Local version vs `latestPublishedVersion`.
 
-## Step 2: Bump Version & Changelog (when needed)
+## Step 2: Draft Notes, Bump Version & Changelog (when needed)
 
-Preview first (`dry_run: true` by default):
+Draft categorized release notes from Conventional Commits since the last tag:
+- MCP: `draft_release_notes` (`include_date: true`)
+- CLI: `pubpilot notes --date --json`
+
+Preview the bump first (`dry_run: true` by default):
 - MCP: `bump_version` (`spec: "patch" | "minor" | "major" | "x.y.z"`, `dry_run: true`)
-- CLI: `pubpilot bump patch --json`
+- CLI: `pubpilot bump patch --from-git --json`
 
 Once verified, apply losslessly (`yaml_edit` preserves `pubspec.yaml` comments and syncs sibling constraints):
 - MCP: `bump_version` (`spec: "..."`, `dry_run: false`, `note: "- Summary of changes."`)

@@ -14,13 +14,15 @@ CORE WORKFLOW (use --json for machine output, --path <dir> if outside root):
      pubpilot doctor --json
      pubpilot status --json
      pubpilot auth status --json
-2. Audit live pub.dev health & search:
+2. Audit live pub.dev health, outdated deps & search:
      pubpilot health [package | --all] --json
+     pubpilot outdated [package] [--direct-only] --json
      pubpilot search "<query>" --limit 10 --json
 3. Pre-flight check (git, pubspec, deps, changelog, format, analyze, test, dry-run, pana/rubric, live pub.dev):
      pubpilot preflight [package] --json
-4. Version bump & CHANGELOG (preview by default; --apply writes losslessly via yaml_edit):
-     pubpilot bump patch --json
+4. Draft release notes & bump version/CHANGELOG (preview by default; --apply writes losslessly via yaml_edit):
+     pubpilot notes [--date] [--format github] --json
+     pubpilot bump patch --from-git --json
      pubpilot bump patch --apply --note "- Summary of release." --json
 5. Zero-secret GitHub Actions OIDC setup & pub.dev Web Admin deep-links:
      pubpilot oidc init --write --json

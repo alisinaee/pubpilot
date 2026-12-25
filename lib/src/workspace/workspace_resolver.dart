@@ -396,6 +396,27 @@ class WorkspaceResolver {
         yaml['platforms'] is Map<Object?, Object?>
             ? yaml['platforms']! as Map<Object?, Object?>
             : null;
+    final flutterSection =
+        yaml['flutter'] is Map<Object?, Object?>
+            ? yaml['flutter']! as Map<Object?, Object?>
+            : null;
+    final pluginSection =
+        flutterSection?['plugin'] is Map<Object?, Object?>
+            ? flutterSection!['plugin']! as Map<Object?, Object?>
+            : null;
+    final pluginPlatformsMap =
+        pluginSection?['platforms'] is Map<Object?, Object?>
+            ? pluginSection!['platforms']! as Map<Object?, Object?>
+            : null;
+    final screenshotPaths = <String>[];
+    if (yaml['screenshots'] is List) {
+      for (final item in yaml['screenshots']! as List) {
+        if (item is Map<Object?, Object?> && item['path'] is String) {
+          final pathVal = (item['path']! as String).trim();
+          if (pathVal.isNotEmpty) screenshotPaths.add(pathVal);
+        }
+      }
+    }
 
     final rel = p.relative(dirPath, from: rootPath);
 
@@ -407,6 +428,10 @@ class WorkspaceResolver {
       publishTo: publishTo,
       isPublishable: isPublishable,
       isFlutter: isFlutter,
+      isFlutterPlugin: pluginSection != null,
+      pluginPlatforms:
+          pluginPlatformsMap?.keys.map((k) => k.toString()).toList() ??
+          const [],
       description: yaml['description']?.toString().trim(),
       homepage: yaml['homepage']?.toString().trim(),
       repository: yaml['repository']?.toString().trim(),
@@ -416,6 +441,8 @@ class WorkspaceResolver {
       topics: _stringList(yaml['topics']),
       platforms:
           platformsMap?.keys.map((k) => k.toString()).toList() ?? const [],
+      funding: _stringList(yaml['funding']),
+      screenshots: screenshotPaths,
       dependencies: deps,
       devDependencies: devDeps,
       hasReadme: _hasAnyFile(dirPath, const [
@@ -545,6 +572,8 @@ class _RawPackage {
     required this.publishTo,
     required this.isPublishable,
     required this.isFlutter,
+    required this.isFlutterPlugin,
+    required this.pluginPlatforms,
     required this.description,
     required this.homepage,
     required this.repository,
@@ -553,6 +582,8 @@ class _RawPackage {
     required this.sdkConstraint,
     required this.topics,
     required this.platforms,
+    required this.funding,
+    required this.screenshots,
     required this.dependencies,
     required this.devDependencies,
     required this.hasReadme,
@@ -568,6 +599,8 @@ class _RawPackage {
   final String? publishTo;
   final bool isPublishable;
   final bool isFlutter;
+  final bool isFlutterPlugin;
+  final List<String> pluginPlatforms;
   final String? description;
   final String? homepage;
   final String? repository;
@@ -576,6 +609,8 @@ class _RawPackage {
   final String? sdkConstraint;
   final List<String> topics;
   final List<String> platforms;
+  final List<String> funding;
+  final List<String> screenshots;
   final Map<String, String> dependencies;
   final Map<String, String> devDependencies;
   final bool hasReadme;
@@ -591,6 +626,8 @@ class _RawPackage {
     publishTo: publishTo,
     isPublishable: isPublishable,
     isFlutter: isFlutter,
+    isFlutterPlugin: isFlutterPlugin,
+    pluginPlatforms: pluginPlatforms,
     description: description,
     homepage: homepage,
     repository: repository,
@@ -599,6 +636,8 @@ class _RawPackage {
     sdkConstraint: sdkConstraint,
     topics: topics,
     platforms: platforms,
+    funding: funding,
+    screenshots: screenshots,
     dependencies: dependencies,
     devDependencies: devDependencies,
     internalDependencies: internalDeps,

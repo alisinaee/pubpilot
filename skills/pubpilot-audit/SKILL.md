@@ -27,7 +27,11 @@ Inspect each returned section:
 5. **`dry_run`**: Review `includedFiles`, `totalCompressedBytes`, warnings, and errors — verify no secrets, `.env`, or large build artifacts leaked into the archive.
 6. **`score`**: Address every item in `score.recommendations` until target score is met.
 
-## Step 3: Live Pub.dev Fleet Health & Advisories
+## Step 3: Dependencies, Live Fleet Health & Advisories
+
+Check for outdated, discontinued, retracted, or advisory-affected dependencies:
+- MCP: `check_outdated` (`direct_only: true` for focused upgrades)
+- CLI: `pubpilot outdated --json`
 
 For already-published packages:
 - MCP: `package_health` (`all: true` or `package: "<name>"`)

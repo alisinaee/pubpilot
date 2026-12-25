@@ -35,6 +35,10 @@ class PackageInfo {
     this.sdkConstraint,
     this.topics = const [],
     this.platforms = const [],
+    this.funding = const [],
+    this.screenshots = const [],
+    this.isFlutterPlugin = false,
+    this.pluginPlatforms = const [],
   });
 
   final String name;
@@ -44,6 +48,7 @@ class PackageInfo {
   final String? publishTo;
   final bool isPublishable;
   final bool isFlutter;
+  final bool isFlutterPlugin;
   final String? description;
   final String? homepage;
   final String? repository;
@@ -52,6 +57,9 @@ class PackageInfo {
   final String? sdkConstraint;
   final List<String> topics;
   final List<String> platforms;
+  final List<String> funding;
+  final List<String> screenshots;
+  final List<String> pluginPlatforms;
 
   /// Map of dependency package name -> raw constraint string (or `'path'`/`'sdk'`).
   final Map<String, String> dependencies;
@@ -82,6 +90,10 @@ class PackageInfo {
     'sdkConstraint': sdkConstraint,
     'topics': topics,
     'platforms': platforms,
+    if (funding.isNotEmpty) 'funding': funding,
+    if (screenshots.isNotEmpty) 'screenshots': screenshots,
+    if (isFlutterPlugin) 'isFlutterPlugin': true,
+    if (pluginPlatforms.isNotEmpty) 'pluginPlatforms': pluginPlatforms,
     'internalDependencies': internalDependencies,
     'files': {
       'readme': hasReadme,

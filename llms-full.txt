@@ -38,6 +38,6 @@
 - `64` invalid CLI usage
 
 ## MCP Server (`pubpilot mcp`)
-- **Tools (12):** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
+- **Tools (14):** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `check_outdated`, `draft_release_notes`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
 - **Prompts (4):** `audit_release_readiness`, `prepare_release`, `setup_automated_publishing`, `monitor_published_fleet`.
 - **Resources (5):** `pubpilot://guide`, `pubpilot://skills/pubpilot-release`, `pubpilot://skills/pubpilot-audit`, `pubpilot://skills/pubpilot-oidc`, `pubpilot://skills/pubpilot-cli`.

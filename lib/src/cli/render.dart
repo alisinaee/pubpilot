@@ -5,9 +5,11 @@ import '../auth/admin_links.dart';
 import '../auth/auth_inspector.dart';
 import '../auth/oidc_generator.dart';
 import '../checks/doctor_service.dart';
+import '../checks/outdated_service.dart';
 import '../checks/preflight_service.dart';
 import '../pub_api/models.dart';
 import '../release/publisher_service.dart';
+import '../release/release_notes.dart';
 import '../release/release_planner.dart';
 import '../release/version_bumper.dart';
 import '../workspace/models.dart';
@@ -278,6 +280,38 @@ abstract final class CliRenderer {
       '${res.packageName} ${res.version} is LIVE at ${res.url} '
       '(${res.attempts} check(s), ${res.elapsed.inSeconds}s)'
       '${res.score != null ? ' | score ${res.score!.grantedPoints}/${res.score!.maxPoints}' : ''}';
+
+  static String outdated(OutdatedReport report) {
+    final buf =
+        StringBuffer()..writeln(
+          'Outdated (${report.packageName} via ${report.tool}): '
+          '${report.directOutdatedCount} direct, '
+          '${report.transitiveOutdatedCount} transitive, '
+          '${report.riskCount} risk(s)',
+        );
+    if (report.packages.isEmpty) {
+      buf.writeln('  All dependencies are up to date.');
+      return buf.toString().trimRight();
+    }
+    for (final item in report.packages) {
+      final flags = <String>[
+        if (item.isCurrentAffectedByAdvisory) 'ADVISORY',
+        if (item.isCurrentRetracted) 'RETRACTED',
+        if (item.isDiscontinued) 'DISCONTINUED',
+        if (item.isMajorBehind) 'MAJOR',
+      ];
+      final badge = flags.isEmpty ? '' : ' [${flags.join(', ')}]';
+      buf.writeln(
+        '  - ${item.name} (${item.kind}): '
+        '${item.currentVersion ?? '-'} -> '
+        'resolvable=${item.resolvableVersion ?? '-'}, '
+        'latest=${item.latestVersion ?? '-'}$badge',
+      );
+    }
+    return buf.toString().trimRight();
+  }
+
+  static String releaseNotes(ReleaseNotesResult res) => res.markdown;
 
   static String setupAgents(AgentSetupResult res) {
     final buf =

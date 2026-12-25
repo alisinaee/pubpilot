@@ -4,6 +4,7 @@ import '../auth/admin_links.dart';
 import '../auth/auth_inspector.dart';
 import '../auth/oidc_generator.dart';
 import '../checks/doctor_service.dart';
+import '../checks/outdated_service.dart';
 import '../checks/preflight_service.dart';
 import '../core/config.dart';
 import '../core/exceptions.dart';
@@ -11,6 +12,7 @@ import '../core/process_runner.dart';
 import '../core/redactor.dart';
 import '../pub_api/pub_dev_client.dart';
 import '../release/publisher_service.dart';
+import '../release/release_notes.dart';
 import '../release/release_planner.dart';
 import '../release/version_bumper.dart';
 import '../workspace/workspace_resolver.dart';
@@ -253,6 +255,43 @@ class PubpilotMcpTools {
       ),
     );
     return _pretty(report.toJson());
+  }
+
+  Future<String> checkOutdated(Map<String, Object?> args) async {
+    final ws = workspaceResolver.resolve(_path(args));
+    final pkgArg = _optStr(args, 'package');
+    final pkg =
+        pkgArg != null
+            ? workspaceResolver.selectSinglePackage(ws, packageName: pkgArg)
+            : null;
+    final report = await OutdatedService(processRunner: processRunner).check(
+      workspace: ws,
+      package: pkg,
+      directOnly: _bool(args, 'direct_only'),
+      includeTransitive: !_bool(args, 'no_transitive'),
+    );
+    return Redactor.wrapUntrustedData(_pretty(report.toJson()));
+  }
+
+  Future<String> draftReleaseNotes(Map<String, Object?> args) async {
+    final ws = workspaceResolver.resolve(_path(args));
+    final pkgArg = _optStr(args, 'package');
+    final pkg =
+        pkgArg != null
+            ? workspaceResolver.selectSinglePackage(ws, packageName: pkgArg)
+            : null;
+    final res = await ReleaseNotesGenerator(
+      processRunner: processRunner,
+    ).generate(
+      workspace: ws,
+      package: pkg,
+      version: _optStr(args, 'version'),
+      sinceRef: _optStr(args, 'since'),
+      includeDate: _bool(args, 'include_date'),
+      includeInternal: _bool(args, 'include_internal'),
+      format: _optStr(args, 'format') ?? 'markdown',
+    );
+    return _pretty(res.toJson());
   }
 
   Future<String> bumpVersion(Map<String, Object?> args) async {

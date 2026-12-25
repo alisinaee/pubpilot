@@ -239,13 +239,22 @@ class PanaRunner {
       convMissing.add('Add an OSI-approved LICENSE file');
     }
     final descLen = package.description?.length ?? 0;
-    if (descLen >= 60 && descLen <= 180) {
+    final httpUrls = _findInsecureUrls(package);
+    if (descLen >= 60 && descLen <= 180 && httpUrls.isEmpty) {
       convPts += 5;
     } else {
-      convMissing.add(
-        'Keep pubspec.yaml description between 60 and 180 characters (currently $descLen).',
-      );
+      if (descLen < 60 || descLen > 180) {
+        convMissing.add(
+          'Keep pubspec.yaml description between 60 and 180 characters (currently $descLen).',
+        );
+      }
+      if (httpUrls.isNotEmpty) {
+        convMissing.add(
+          'Use HTTPS URLs in pubspec.yaml (${httpUrls.join(', ')}).',
+        );
+      }
     }
+    _checkScreenshots(package, convMissing);
     sections.add(
       ScoreSection(
         id: 'convention',
@@ -255,7 +264,7 @@ class PanaRunner {
         status: convPts == 30 ? 'passed' : 'partial',
         summary:
             convMissing.isEmpty
-                ? 'All core files present.'
+                ? 'All core files, HTTPS URLs, and conventions look healthy.'
                 : convMissing.join(' '),
       ),
     );
@@ -269,10 +278,20 @@ class PanaRunner {
     } else {
       docNotes.add('Add an example/ directory with a runnable example.');
     }
-    if ((package.repository ?? package.homepage ?? '').isNotEmpty) {
-      docPts += 10;
-    } else {
+    final dartdocCoverage = estimateDartdocCoverage(package.path);
+    final hasRepoOrHome =
+        (package.repository ?? package.homepage ?? '').isNotEmpty;
+    if (!hasRepoOrHome) {
       docNotes.add('Set repository: or homepage: in pubspec.yaml.');
+    }
+    if (dartdocCoverage == null || dartdocCoverage >= 0.20) {
+      if (hasRepoOrHome) docPts += 10;
+    } else {
+      final pct = (dartdocCoverage * 100).round();
+      docNotes.add(
+        'Public API dartdoc coverage is ~$pct% (pub.dev requires at least 20%).',
+      );
+      if (hasRepoOrHome) docPts += 5;
     }
     sections.add(
       ScoreSection(
@@ -283,34 +302,61 @@ class PanaRunner {
         status: docPts == 20 ? 'passed' : 'partial',
         summary:
             docNotes.isEmpty
-                ? 'Example and repository URL present.'
+                ? 'Example, repository URL, and dartdoc coverage look healthy.'
                 : docNotes.join(' '),
       ),
     );
     recs.addAll(docNotes);
 
-    // 3. Platform & metadata completeness (20 pts)
+    // 3. Platform & modern toolchain readiness (20 pts)
     var metaPts = 10; // Base platform support assumption
+    final platformNotes = <String>[];
     if (package.platforms.isNotEmpty ||
         Directory(p.join(package.path, 'lib')).existsSync()) {
       metaPts += 5;
     }
-    if (package.topics.isNotEmpty && package.topics.length <= 5) {
+    final topicErrors = _validateTopics(package.topics);
+    if (topicErrors.isEmpty && package.topics.isNotEmpty) {
       metaPts += 5;
-    } else if (package.topics.length > 5) {
-      recs.add('Limit pubspec.yaml topics to at most 5 entries.');
+    } else if (topicErrors.isNotEmpty) {
+      platformNotes.addAll(topicErrors);
     } else {
-      recs.add(
+      platformNotes.add(
         'Add 1–5 topics in pubspec.yaml for better pub.dev discoverability.',
       );
     }
+    // 2026 Wasm readiness check for web-supporting packages.
+    final supportsWeb =
+        package.platforms.isEmpty || package.platforms.contains('web');
+    if (supportsWeb) {
+      final legacyWebImports = findLegacyWebImports(package.path);
+      if (legacyWebImports.isNotEmpty) {
+        metaPts = (metaPts - 5).clamp(0, 20);
+        platformNotes.add(
+          'Legacy web import(s) found (${legacyWebImports.join(', ')}); migrate to package:web and dart:js_interop for Wasm points.',
+        );
+      }
+    }
+    // 2026 Swift Package Manager check for iOS/macOS Flutter plugins.
+    final missingSwiftPm = findMissingSwiftPm(package);
+    if (missingSwiftPm.isNotEmpty) {
+      metaPts = (metaPts - 5).clamp(0, 20);
+      platformNotes.add(
+        'Missing Swift Package Manager manifest(s): ${missingSwiftPm.join(', ')}.',
+      );
+    }
+    recs.addAll(platformNotes);
     sections.add(
       ScoreSection(
         id: 'platform',
-        title: 'Platform & pub.dev metadata',
+        title: 'Platform & modern toolchain support',
         grantedPoints: metaPts,
         maxPoints: 20,
         status: metaPts == 20 ? 'passed' : 'partial',
+        summary:
+            platformNotes.isEmpty
+                ? 'Topics, platform metadata, and modern toolchain checks passed.'
+                : platformNotes.join(' '),
       ),
     );
 
@@ -371,5 +417,149 @@ class PanaRunner {
       sections: sections,
       recommendations: recs,
     );
+  }
+
+  static final _topicRegex = RegExp(r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$');
+  static final _legacyWebRegex = RegExp(
+    r'''^\s*(?:import|export)\s+['"]dart:(html|js|js_util)['"]''',
+    multiLine: true,
+  );
+  static final _publicDeclRegex = RegExp(
+    r'^(?:(?:abstract|base|final|interface|sealed|mixin)\s+)*'
+    r'(?:class|mixin|enum|extension|typedef)\s+([A-Za-z][A-Za-z0-9_]*)',
+  );
+  static final _validScreenshotExts = {
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+  };
+  static const _maxScreenshotBytes = 4 * 1024 * 1024;
+
+  static List<String> _findInsecureUrls(PackageInfo pkg) {
+    final bad = <String>[];
+    void check(String field, String? url) {
+      if (url != null && url.toLowerCase().startsWith('http://')) {
+        bad.add('$field uses http://');
+      }
+    }
+
+    check('repository', pkg.repository);
+    check('homepage', pkg.homepage);
+    check('issue_tracker', pkg.issueTracker);
+    check('documentation', pkg.documentation);
+    for (final f in pkg.funding) {
+      if (f.toLowerCase().startsWith('http://')) {
+        bad.add('funding uses http:// ($f)');
+      }
+    }
+    return bad;
+  }
+
+  static List<String> _validateTopics(List<String> topics) {
+    final issues = <String>[];
+    if (topics.length > 5) {
+      issues.add('Limit pubspec.yaml topics to at most 5 entries.');
+    }
+    for (final topic in topics) {
+      if (topic.length < 2 ||
+          topic.length > 32 ||
+          !_topicRegex.hasMatch(topic)) {
+        issues.add(
+          'Invalid topic "$topic" (use 2–32 lowercase letters, digits, or single hyphens starting with a letter).',
+        );
+      }
+    }
+    return issues;
+  }
+
+  static void _checkScreenshots(PackageInfo pkg, List<String> issues) {
+    for (final rel in pkg.screenshots) {
+      final file = File(p.join(pkg.path, rel));
+      if (!file.existsSync()) {
+        issues.add('Screenshot file not found: $rel.');
+        continue;
+      }
+      final ext = p.extension(rel).toLowerCase();
+      if (!_validScreenshotExts.contains(ext)) {
+        issues.add(
+          'Unsupported screenshot format "$ext" for $rel (use png, jpg, gif, or webp).',
+        );
+      }
+      final bytes = file.lengthSync();
+      if (bytes > _maxScreenshotBytes) {
+        issues.add(
+          'Screenshot $rel exceeds pub.dev 4 MB limit (${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB).',
+        );
+      }
+    }
+  }
+
+  /// Estimates the fraction of top-level public type declarations in `lib/`
+  /// that have a preceding `///` doc comment. Returns `null` when none found.
+  static double? estimateDartdocCoverage(String packagePath) {
+    final libDir = Directory(p.join(packagePath, 'lib'));
+    if (!libDir.existsSync()) return null;
+    var total = 0;
+    var documented = 0;
+    for (final entity in libDir.listSync(recursive: true, followLinks: false)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final rel = p
+          .relative(entity.path, from: libDir.path)
+          .replaceAll('\\', '/');
+      if (rel.startsWith('src/') || rel.endsWith('.g.dart')) continue;
+      final lines = entity.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final match = _publicDeclRegex.firstMatch(lines[i]);
+        if (match == null) continue;
+        final name = match.group(1)!;
+        if (name.startsWith('_')) continue;
+        total++;
+        var j = i - 1;
+        while (j >= 0 &&
+            (lines[j].trim().isEmpty || lines[j].trim().startsWith('@'))) {
+          j--;
+        }
+        if (j >= 0 && lines[j].trim().startsWith('///')) {
+          documented++;
+        }
+      }
+    }
+    if (total == 0) return null;
+    return documented / total;
+  }
+
+  /// Scans `lib/` for legacy `dart:html`, `dart:js`, or `dart:js_util` imports
+  /// that break pub.dev WebAssembly (`is:wasm-ready`) scoring.
+  static List<String> findLegacyWebImports(String packagePath) {
+    final libDir = Directory(p.join(packagePath, 'lib'));
+    if (!libDir.existsSync()) return const [];
+    final hits = <String>{};
+    for (final entity in libDir.listSync(recursive: true, followLinks: false)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final content = entity.readAsStringSync();
+      for (final m in _legacyWebRegex.allMatches(content)) {
+        hits.add('dart:${m.group(1)}');
+      }
+    }
+    return hits.toList()..sort();
+  }
+
+  /// Checks Flutter plugins targeting iOS or macOS for Swift Package Manager
+  /// manifests (`Package.swift`).
+  static List<String> findMissingSwiftPm(PackageInfo pkg) {
+    if (!pkg.isFlutterPlugin) return const [];
+    final missing = <String>[];
+    for (final platform in const ['ios', 'macos']) {
+      if (!pkg.pluginPlatforms.contains(platform)) continue;
+      final manifest = File(
+        p.join(pkg.path, platform, pkg.name, 'Package.swift'),
+      );
+      if (!manifest.existsSync()) {
+        missing.add('$platform/${pkg.name}/Package.swift');
+      }
+    }
+    return missing;
   }
 }

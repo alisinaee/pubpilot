@@ -26,16 +26,18 @@ pubpilot status --json
 pubpilot auth status --json
 pubpilot auth admin-links [package] --json
 
-# 2. Live pub.dev health & search
+# 2. Live pub.dev health, outdated deps & search
 pubpilot health [package | --all] --json
+pubpilot outdated [package] [--direct-only] --json
 pubpilot search "<query>" --limit 10 --json
 
 # 3. Pre-publish checks (git, pubspec, deps, changelog, format, analyze, test, dry-run, pana/rubric, live)
 pubpilot preflight [package] --json
 pubpilot preflight --allow-dirty --skip-tests --json
 
-# 4. Version bump & CHANGELOG update (dry-run by default; --apply writes files)
-pubpilot bump patch --json
+# 4. Draft release notes & bump version/CHANGELOG (dry-run by default; --apply writes files)
+pubpilot notes [package] [--date] [--format github] --json
+pubpilot bump patch --from-git --json
 pubpilot bump minor --apply --note "- Add new feature." --json
 
 # 5. GitHub OIDC workflow setup

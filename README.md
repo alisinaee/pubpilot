@@ -131,7 +131,7 @@ To configure MCP by hand (stdio):
 
 By default, `publish_package` only accepts dry runs. To allow real publishing, start the server with `--allow-publish` (or set `PUBPILOT_ALLOW_PUBLISH=true`); each publish still needs `confirm: true`.
 
-- **12 tools:** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
+- **14 tools:** `doctor`, `workspace_status`, `auth_status`, `admin_links`, `package_health`, `pub_search`, `preflight_check`, `check_outdated`, `draft_release_notes`, `release_plan`, `watch_version`, `oidc_workflow`, `bump_version`, `publish_package`.
 - **4 prompts:** `audit_release_readiness`, `prepare_release`, `setup_automated_publishing`, `monitor_published_fleet`.
 - **5 resources:** `pubpilot://guide` and `pubpilot://skills/{pubpilot-release,pubpilot-audit,pubpilot-oidc,pubpilot-cli}`.
 

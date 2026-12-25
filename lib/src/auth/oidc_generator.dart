@@ -235,7 +235,7 @@ $envLine    permissions:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
 ${_setupSteps(hasFlutter)}
 
@@ -295,7 +295,7 @@ $envLine    permissions:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Resolve tagged package
         id: pkg
@@ -369,7 +369,7 @@ $envLine    permissions:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
 ${_setupSteps(hasFlutter)}
 

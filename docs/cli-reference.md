@@ -94,6 +94,22 @@ Runs the 10-point pre-publish gate suite:
 
 Individual gates can also be skipped with `--skip-dry-run`, `--skip-score`, and `--skip-live-check`.
 
+### `outdated [package]`
+Wraps `dart pub outdated --json` (or `flutter pub outdated --json`) to flag stale, major-behind, discontinued, retracted, and advisory-affected dependencies. Returns exit code `4` when any risk is detected.
+
+```bash
+pubpilot outdated
+pubpilot outdated --direct-only --json
+```
+
+### `notes [package]`
+Drafts categorized *Keep a Changelog* or GitHub release notes from Conventional Commits since the last git tag (`--since`, `--version`, `--format markdown|github`, `--date`, `--include-internal`).
+
+```bash
+pubpilot notes --date
+pubpilot notes --format github --since v0.1.0 --json
+```
+
 ### `bump <patch|minor|major|pre|x.y.z> [package]`
 Dry-run preview by default. Pass `--apply` to write changes losslessly via `yaml_edit` (preserving YAML comments), synchronize intra-workspace sibling constraints, and promote `## Unreleased` in `CHANGELOG.md` (a `--note` is appended after its existing entries).
 
