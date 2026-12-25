@@ -7,6 +7,8 @@ import '../core/config.dart';
 import '../core/process_runner.dart';
 import '../pub_api/models.dart';
 import '../pub_api/pub_dev_client.dart';
+import '../release/release_setup.dart';
+import '../release/release_tracker.dart';
 import '../workspace/models.dart';
 import 'dry_run_parser.dart';
 import 'pana_runner.dart';
@@ -136,12 +138,16 @@ class PreflightService {
     this.processRunner = const SystemProcessRunner(),
     DryRunParser? dryRunParser,
     PanaRunner? panaRunner,
+    this.releaseTracker,
   }) : _dryRunParser =
            dryRunParser ?? DryRunParser(processRunner: processRunner),
        _panaRunner = panaRunner ?? PanaRunner(processRunner: processRunner);
 
   final PubDevClient pubDevClient;
   final ProcessRunner processRunner;
+
+  /// Looks up GitHub runs, to notice a release that is already under way.
+  final ReleaseTracker? releaseTracker;
   final DryRunParser _dryRunParser;
   final PanaRunner _panaRunner;
 
@@ -157,8 +163,13 @@ class PreflightService {
       allowDirty: options.allowDirty || !cfg.requireCleanGit,
     );
 
+    final setup = ReleaseSetup.detect(workspace, cfg);
+    final tagChecks = <String, CheckItem>{};
+
     final reports = <PackagePreflightReport>[];
     for (final pkg in targets) {
+      final tag = setup.tagFor(workspace, pkg);
+      tagChecks[tag] ??= await _checkReleaseTag(workspace, setup, tag, options);
       reports.add(
         await runPackage(
           workspace,
@@ -166,6 +177,7 @@ class PreflightService {
           config: cfg,
           options: options,
           precomputedGitCheck: gitCheck,
+          precomputedTagCheck: tagChecks[tag],
         ),
       );
     }
@@ -183,6 +195,7 @@ class PreflightService {
     PubpilotConfig? config,
     PreflightOptions options = const PreflightOptions(),
     CheckItem? precomputedGitCheck,
+    CheckItem? precomputedTagCheck,
   }) async {
     final cfg = config ?? PubpilotConfig.load(workspace.rootPath);
     final checks = <CheckItem>[];
@@ -340,14 +353,20 @@ class PreflightService {
           ),
         );
       } else {
+        final complete = score.grantedPoints >= score.maxPoints;
+        final fixes = score.recommendations.where((r) => !r.contains('`pana`'));
         record(
           CheckItem(
             id: 'score',
             title: 'pub.dev score check',
-            status: score.panaInstalled ? 'pass' : 'warn',
-            message:
-                'Score ${score.grantedPoints}/${score.maxPoints} via ${score.source}'
-                '${score.panaInstalled ? '.' : ' (install `pana` for exact official scoring).'}',
+            status: score.panaInstalled && complete ? 'pass' : 'warn',
+            message: [
+              'Score ${score.grantedPoints}/${score.maxPoints} via ${score.source}'
+                  '${score.panaInstalled ? '.' : ' (install `pana` for exact official scoring).'}',
+              if (!complete)
+                'Fix before the release, a published version cannot change:',
+              ...fixes,
+            ].join(' '),
           ),
         );
       }
@@ -441,12 +460,26 @@ class PreflightService {
       }
     }
 
+    // 11. Release tag & GitHub run
+    final tagCheck =
+        precomputedTagCheck ??
+        await () {
+          final setup = ReleaseSetup.detect(workspace, cfg);
+          final tag = setup.tagFor(workspace, package);
+          return _checkReleaseTag(workspace, setup, tag, options);
+        }();
+    record(tagCheck);
+    if (tagCheck.isFailure) {
+      nextActions.add('Follow the running release with: pubpilot watch');
+    }
+
     final ready = blockers.isEmpty;
     if (ready && nextActions.isEmpty) {
       nextActions.add(
         isFirstPublish
             ? 'Ready for manual first publish: `pubpilot publish ${package.name} --mode local --confirm`'
-            : 'Ready to release: run `pubpilot plan` or `pubpilot publish ${package.name} --confirm`.',
+            : 'Ready to release: run `pubpilot plan` or `pubpilot publish '
+                '${ReleaseSetup.detect(workspace, cfg).sharedTag ? '' : '${package.name} '}--confirm`.',
       );
     }
 
@@ -462,6 +495,59 @@ class PreflightService {
       nextActions: nextActions,
       dryRun: dryRun,
       score: score,
+    );
+  }
+
+  /// Fails when a release of [tag] is already running or waiting, so nobody
+  /// publishes the same version twice.
+  Future<CheckItem> _checkReleaseTag(
+    WorkspaceInfo workspace,
+    ReleaseSetup setup,
+    String tag,
+    PreflightOptions options,
+  ) async {
+    CheckItem item(String status, String message, [ReleaseRun? run]) =>
+        CheckItem(
+          id: 'release_tag',
+          title: 'Release tag & GitHub run',
+          status: status,
+          message: message,
+          details: run == null ? null : {'run': run.toJson()},
+        );
+
+    final run =
+        options.skipLiveCheck
+            ? null
+            : await releaseTracker?.findRun(workspace, setup, tag);
+    if (run != null && run.state.isActive) {
+      return item(
+        'fail',
+        'A release of $tag is already under way. ${run.message} '
+            'Do not publish again.${run.url == null ? '' : ' See ${run.url}'}',
+        run,
+      );
+    }
+    final problems = [
+      ...setup.warnings,
+      if (run != null && run.state == ReleaseRunState.unknown) run.message,
+      if (run != null &&
+          (run.state.isBroken || run.state == ReleaseRunState.done))
+        'Tag $tag was already released once. ${run.message} Pushing the same '
+            'tag again starts nothing. See ${run.url}',
+    ];
+    if (problems.isNotEmpty) return item('warn', problems.join(' '), run);
+
+    final workflow = setup.workflowFor(tag);
+    if (workflow == null) {
+      return item('skip', 'No tag-triggered publish workflow in this repo.');
+    }
+    final environment = workflow.environment;
+    return item(
+      'pass',
+      'Tag $tag will start ${workflow.file}'
+          '${environment == null ? '' : ' in the environment "$environment"'}'
+          '${run == null ? '' : ', and no release of it is running'}.',
+      run,
     );
   }
 

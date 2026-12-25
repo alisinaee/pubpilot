@@ -69,6 +69,36 @@ class PubDevClient {
     allowNotFound: true,
   );
 
+  /// Fetches the current score and the version it was computed for.
+  ///
+  /// `ready` is true once pub.dev has analyzed [version] itself. pub.dev only
+  /// reports this for the latest stable version of a package.
+  Future<({PubScore? score, bool ready})> getVersionScore(
+    String name,
+    String version,
+  ) async {
+    final metrics = await getMetrics(name, useCache: false);
+    final score = metrics?['score'];
+    final card = metrics?['scorecard'];
+    return (
+      score: score is Map<String, Object?> ? PubScore.fromJson(score) : null,
+      ready:
+          card is Map<String, Object?> &&
+          card['packageVersion'] == version &&
+          card['panaReport'] is Map,
+    );
+  }
+
+  /// Whether [error] is a short failure (network, timeout, rate limit or
+  /// server error) that is worth retrying.
+  static bool isTransient(Object error) {
+    if (error is PubpilotTimeoutException) return true;
+    if (error is! PubpilotException) return false;
+    final status = error.details?['statusCode'];
+    return error.details?['network'] == true ||
+        status is int && (status == 429 || status >= 500);
+  }
+
   /// Fetches `/api/packages/<name>/advisories`.
   Future<List<PubAdvisory>> getAdvisories(
     String name, {
@@ -180,7 +210,8 @@ class PubDevClient {
   }
 
   /// Polls pub.dev until [version] of [packageName] is live (and optionally
-  /// until its score has updated after [startedAt]).
+  /// until pub.dev has scored that version). Short network failures are
+  /// retried until [timeout].
   Future<WatchResult> waitForVersion(
     String packageName,
     String version, {
@@ -190,60 +221,68 @@ class PubDevClient {
     Future<void> Function(Duration)? sleep,
   }) async {
     final sw = Stopwatch()..start();
-    final startedAt = DateTime.now().toUtc();
     final delay = sleep ?? Future<void>.delayed;
+    var slept = Duration.zero;
     var attempts = 0;
+    var found = false;
+    String? lastError;
 
     while (true) {
       attempts++;
-      final pkg = await getPackage(packageName, useCache: false);
-      final found = pkg != null && pkg.hasVersion(version);
-      if (found) {
-        PubScore? score;
-        var scoreReady = !waitForScore;
-        if (waitForScore) {
-          score = await getScore(packageName, useCache: false);
-          scoreReady =
-              score != null &&
-              score.lastUpdated != null &&
-              !score.lastUpdated!.isBefore(
-                startedAt.subtract(const Duration(seconds: 15)),
-              );
-        } else {
-          score = await getScore(packageName, useCache: false);
+      try {
+        if (!found) {
+          final pkg = await getPackage(packageName, useCache: false);
+          found = pkg != null && pkg.hasVersion(version);
         }
-
-        if (scoreReady) {
-          sw.stop();
-          return WatchResult(
-            packageName: packageName,
-            version: version,
-            found: true,
-            scoreReady: scoreReady,
-            elapsed: sw.elapsed,
-            attempts: attempts,
-            url: '$baseUrl/packages/$packageName/versions/$version',
-            score: score,
-          );
+        if (found) {
+          var scoreReady = true;
+          PubScore? score;
+          if (waitForScore) {
+            final state = await getVersionScore(packageName, version);
+            score = state.score;
+            scoreReady = state.ready;
+          } else {
+            score = await getScore(packageName, useCache: false);
+          }
+          if (scoreReady) {
+            return WatchResult(
+              packageName: packageName,
+              version: version,
+              found: true,
+              scoreReady: scoreReady,
+              elapsed: sw.elapsed,
+              attempts: attempts,
+              url: '$baseUrl/packages/$packageName/versions/$version',
+              score: score,
+            );
+          }
         }
+        lastError = null;
+      } on PubpilotException catch (e) {
+        if (!isTransient(e)) rethrow;
+        lastError = e.message;
       }
 
-      if (sw.elapsed >= timeout) {
-        sw.stop();
+      final elapsed = sw.elapsed > slept ? sw.elapsed : slept;
+      if (elapsed >= timeout) {
         throw PubpilotTimeoutException(
-          'Timed out after ${sw.elapsed.inSeconds}s waiting for '
-          '$packageName $version on $baseUrl.',
+          'Timed out after ${elapsed.inSeconds}s waiting for '
+          '${found ? 'the score of ' : ''}$packageName $version on $baseUrl.'
+          '${lastError == null ? '' : ' Last error: $lastError'}',
           details: {
             'package': packageName,
             'version': version,
             'attempts': attempts,
             'found': found,
+            if (lastError != null) 'lastError': lastError,
           },
         );
       }
 
-      final remaining = timeout - sw.elapsed;
-      await delay(remaining < pollInterval ? remaining : pollInterval);
+      final remaining = timeout - elapsed;
+      final pause = remaining < pollInterval ? remaining : pollInterval;
+      await delay(pause);
+      slept += pause;
     }
   }
 
@@ -269,7 +308,10 @@ class PubDevClient {
     } on TimeoutException {
       throw PubpilotTimeoutException('Request to $url timed out.');
     } on Exception catch (e) {
-      throw PubpilotException(Redactor.redact('Failed to reach $url: $e'));
+      throw PubpilotException(
+        Redactor.redact('Failed to reach $url: $e'),
+        details: const {'network': true},
+      );
     }
 
     if (response.statusCode == 404 && allowNotFound) {

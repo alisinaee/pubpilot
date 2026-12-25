@@ -23,6 +23,8 @@ Check:
 - `oidcWorkflowFiles` (existing `.github/workflows/*.yml` with `id-token: write` + `pub publish`).
 - `recommendedMode`.
 
+If `oidcWorkflowFiles` is not empty, the repository already publishes this way. Keep that workflow and skip Step 2: a second one would compete for the same version. `release_plan` / `pubpilot plan` shows its tag, environment and any problem.
+
 ## Step 2: Generate `.github/workflows/publish.yml`
 
 Preview first:
@@ -33,7 +35,7 @@ Write to repo when ready:
 - MCP: `oidc_workflow` (`write: true`, optional `environment: "pub.dev"`)
 - CLI: `pubpilot oidc init --write --json`
 
-`pubpilot` automatically tailors the workflow for single Dart packages, Flutter packages, or multi-package workspaces (routing `<pkg>-v*` tags to the right package directory). It follows config `tag_pattern` and `github_environment`; a multi-package pattern without `{{name}}` yields one lockstep workflow that publishes every package at the tagged version in dependency order.
+`pubpilot` automatically tailors the workflow for single Dart packages, Flutter packages, or multi-package workspaces (routing `<pkg>-v*` tags to the right package directory). It follows config `tag_pattern` and `github_environment`, else the existing publish workflow; a multi-package pattern without `{{name}}` yields one lockstep workflow that publishes every package at the tagged version in dependency order.
 
 ## Step 3: Hand Off Exact One-Time Pub.dev Admin Values
 

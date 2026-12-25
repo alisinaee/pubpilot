@@ -14,6 +14,7 @@ class OidcWorkflowResult {
     required this.alreadyExisted,
     required this.tagTriggers,
     required this.yaml,
+    this.otherWorkflows = const [],
   });
 
   final String relativePath;
@@ -23,12 +24,16 @@ class OidcWorkflowResult {
   final List<String> tagTriggers;
   final String yaml;
 
+  /// Other workflow files that already publish this repository to pub.dev.
+  final List<String> otherWorkflows;
+
   Map<String, Object?> toJson() => {
     'relativePath': relativePath,
     'absolutePath': absolutePath,
     'written': written,
     'alreadyExisted': alreadyExisted,
     'tagTriggers': tagTriggers,
+    if (otherWorkflows.isNotEmpty) 'otherWorkflows': otherWorkflows,
     'yaml': yaml,
   };
 }
@@ -46,6 +51,9 @@ class OidcWorkflowGenerator {
   /// [tagPattern] uses `{{version}}` and `{{name}}`. It defaults to
   /// `{{name}}-v{{version}}` for multi-package workspaces, else `v{{version}}`.
   /// A multi-package pattern without `{{name}}` yields one lockstep workflow.
+  ///
+  /// When [otherWorkflows] already publish this repository, nothing is written
+  /// without [force]: two workflows would compete for the same version.
   OidcWorkflowResult generate(
     WorkspaceInfo workspace, {
     String workflowFileName = 'publish.yml',
@@ -53,6 +61,7 @@ class OidcWorkflowGenerator {
     String? githubEnvironment,
     bool write = false,
     bool force = false,
+    List<String> otherWorkflows = const [],
   }) {
     final hasFlutter = workspace.publishablePackages.any(
       (pkg) => pkg.isFlutter,
@@ -115,8 +124,9 @@ class OidcWorkflowGenerator {
               envLine: envLine,
             );
 
+    final others = otherWorkflows.where((f) => f != relPath).toList();
     var didWrite = false;
-    if (write && (!exists || force)) {
+    if (write && (force || !exists && others.isEmpty)) {
       file.parent.createSync(recursive: true);
       file.writeAsStringSync(yaml);
       didWrite = true;
@@ -129,6 +139,7 @@ class OidcWorkflowGenerator {
       alreadyExisted: exists,
       tagTriggers: tagTriggers,
       yaml: yaml,
+      otherWorkflows: others,
     );
   }
 

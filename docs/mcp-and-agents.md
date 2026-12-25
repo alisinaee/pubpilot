@@ -41,16 +41,16 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 | Tool | Purpose |
 | :--- | :--- |
 | `doctor` | Inspect Dart/Flutter SDK, git, `pana`, auth state, and workspace layout |
-| `workspace_status` | Workspace packages, topological publish waves, dependency issues, and live pub.dev drift |
+| `workspace_status` | Workspace packages, topological publish waves, dependency issues, live pub.dev drift, and the state of the GitHub release run |
 | `auth_status` | Safe `pub-credentials.json` metadata (no tokens), CI env, and OIDC workflow detection |
 | `admin_links` | Direct `pub.dev/packages/<pkg>/admin` URLs and copy-pasteable config fields (defaults from `tag_pattern` / `github_environment`) |
 | `package_health` | Live score, 30-day downloads, likes, verified publisher, versions, and advisories |
 | `pub_search` | Search pub.dev with enriched latest versions and scores |
-| `preflight_check` | Full 10-point pre-publish gate suite + `pana` / 2026 static 160-pt rubric |
+| `preflight_check` | Full 11-point pre-publish gate suite + `pana` / 2026 static 160-pt rubric |
 | `check_outdated` | Audit outdated, discontinued, retracted, and advisory-affected dependencies |
 | `draft_release_notes` | Draft categorized *Keep a Changelog* or GitHub release notes from Conventional Commits |
-| `release_plan` | Wave-ordered release plan, git tags, v1 warnings, and recommended modes |
-| `watch_version` | Poll pub.dev until a newly published version (and optional score) is live |
+| `release_plan` | Wave-ordered release plan from the existing workflow and tag, v1 warnings, recommended modes, and releases already under way |
+| `watch_version` | Without `package`: follow the GitHub run and every package of the release, and return at once with the link and steps when a person must approve. With `package` + `version`: poll pub.dev for that one |
 
 ### Mutating / Gated Tools (3)
 | Tool | Default Safety | Purpose |
@@ -84,3 +84,4 @@ Existing MCP servers and user settings are always preserved. Malformed JSON file
 2. **Automatic redaction:** `Redactor` scrubs Google OAuth (`ya29.*`), refresh tokens (`1//*`), Bearer headers, GitHub PATs (`ghp_*`, `github_pat_*`), JSON token fields, and PEM private keys from every error and subprocess output.
 3. **Untrusted-data framing:** pub.dev data returned by `workspace_status` (unless `offline`), `package_health`, and `pub_search` is wrapped inside `<pubdev-data-ID>...</pubdev-data-ID>` nonce boundaries so agents treat external descriptions and advisories strictly as data.
 4. **Publish safety gate:** Even when `pubpilot mcp --allow-publish` is enabled, `publish_package` requires both passing preflight AND explicit `confirm: true`.
+5. **Read-only GitHub access:** `pubpilot` sends only `GET` requests to GitHub. No tool can approve, cancel or rerun a release run.

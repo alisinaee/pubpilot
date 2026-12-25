@@ -11,6 +11,7 @@ import '../pub_api/models.dart';
 import '../release/publisher_service.dart';
 import '../release/release_notes.dart';
 import '../release/release_planner.dart';
+import '../release/release_tracker.dart';
 import '../release/version_bumper.dart';
 import '../workspace/models.dart';
 
@@ -35,8 +36,9 @@ abstract final class CliRenderer {
 
   static String status(
     WorkspaceInfo ws,
-    Map<String, PackageHealthReport> liveByName,
-  ) {
+    Map<String, PackageHealthReport> liveByName, {
+    ReleaseReport? release,
+  }) {
     final buf =
         StringBuffer()
           ..writeln(
@@ -75,6 +77,7 @@ abstract final class CliRenderer {
         buf.writeln('  [${issue.severity}] ${issue.message}');
       }
     }
+    if (release != null) buf.writeln('\n${CliRenderer.release(release)}');
     return buf.toString().trimRight();
   }
 
@@ -193,8 +196,17 @@ abstract final class CliRenderer {
             ? 'Wrote ${res.relativePath}'
             : (res.alreadyExisted
                 ? 'Preview only (${res.relativePath} already exists; pass --write --force to overwrite)'
+                : res.otherWorkflows.isNotEmpty
+                ? 'Preview only'
                 : 'Preview only (pass --write to save ${res.relativePath})');
-    return '$status\nTag triggers: ${res.tagTriggers.join(', ')}\n\n${res.yaml}'
+    final others =
+        res.otherWorkflows.isEmpty
+            ? ''
+            : '\nThis repository already publishes with '
+                '${res.otherWorkflows.join(', ')}. A second workflow would '
+                'compete with it, so keep only one '
+                '(--write needs --force here).';
+    return '$status$others\nTag triggers: ${res.tagTriggers.join(', ')}\n\n${res.yaml}'
         .trimRight();
   }
 
@@ -249,6 +261,16 @@ abstract final class CliRenderer {
         StringBuffer()..writeln(
           'Release Plan (${plan.workspaceKind}) | OIDC workflow: ${plan.hasOidcWorkflow ? 'yes' : 'no'}',
         );
+    final setup = plan.setup;
+    for (final w in setup?.workflows ?? const []) {
+      buf.writeln(
+        '  Workflow ${w.file} | tags: ${w.tagTriggers.join(', ')}'
+        '${w.environment != null ? ' | environment: ${w.environment}' : ''}',
+      );
+    }
+    if (setup != null && setup.sharedTag) {
+      buf.writeln('  One shared tag releases every package.');
+    }
     for (final p in plan.packages) {
       final live =
           p.latestPublishedVersion ?? (p.isFirstPublish ? 'unpublished' : '?');
@@ -258,6 +280,12 @@ abstract final class CliRenderer {
       );
       if (p.note != null) buf.writeln('         ${p.note}');
     }
+    for (final run in plan.runs) {
+      if (run.state.isActive) _writeRun(buf, run);
+    }
+    for (final warning in plan.warnings) {
+      buf.writeln('  [WARN] $warning');
+    }
     return buf.toString().trimRight();
   }
 
@@ -265,7 +293,12 @@ abstract final class CliRenderer {
     final buf =
         StringBuffer()..writeln(
           'Publish (${report.dryRun ? 'DRY-RUN' : report.mode.toUpperCase()}): '
-          '${report.allSucceeded ? 'OK' : 'FAILED'}',
+          '${switch (report.exitCode) {
+            0 => 'OK',
+            3 => 'NOT FINISHED',
+            5 => 'WAITING FOR APPROVAL',
+            _ => 'FAILED',
+          }}',
         );
     for (final o in report.outcomes) {
       buf.writeln(
@@ -273,8 +306,57 @@ abstract final class CliRenderer {
       );
       if (o.pubDevUrl != null) buf.writeln('    url: ${o.pubDevUrl}');
     }
+    for (final r in report.releases) {
+      if (r.run != null && !r.allLive) _writeRun(buf, r.run!);
+    }
     return buf.toString().trimRight();
   }
+
+  /// Run link and approval steps of [run].
+  static void _writeRun(StringBuffer buf, ReleaseRun run) {
+    buf.writeln('  ${run.message}');
+    if (run.approvalSteps.isEmpty) {
+      if (run.url != null) buf.writeln('  Run: ${run.url}');
+      return;
+    }
+    for (final (i, step) in run.approvalSteps.indexed) {
+      buf.writeln('    ${i + 1}. $step');
+    }
+    buf.writeln('    pubpilot never approves a release: this step is yours.');
+  }
+
+  static String release(ReleaseReport report) {
+    final buf = StringBuffer();
+    for (final r in report.releases) {
+      buf.writeln(
+        'Release ${r.tag}: ${r.state.replaceAll('_', ' ').toUpperCase()} '
+        '(${r.liveCount}/${r.packages.length} live)',
+      );
+      if (r.run != null) _writeRun(buf, r.run!);
+      for (final p in r.packages) {
+        final score = p.score;
+        final note =
+            p.error != null
+                ? 'could not be checked: ${p.error}'
+                : !p.live
+                ? 'not live yet'
+                : p.scoreReady && score != null
+                ? 'live | score ${score.grantedPoints}/${score.maxPoints}'
+                : 'live | no score for this version yet';
+        buf.writeln('  - ${p.name} ${p.version}: $note');
+      }
+    }
+    for (final warning in report.setup.warnings) {
+      buf.writeln('  [WARN] $warning');
+    }
+    return buf.toString().trimRight();
+  }
+
+  /// One progress line for a release that is being followed.
+  static String releaseProgress(TagRelease release) => [
+    '${release.tag}: ${release.message}',
+    ...?release.run?.approvalSteps.map((step) => '  $step'),
+  ].join('\n');
 
   static String watch(WatchResult res) =>
       '${res.packageName} ${res.version} is LIVE at ${res.url} '

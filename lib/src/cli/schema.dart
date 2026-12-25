@@ -38,13 +38,14 @@ Map<String, Object?> buildCliSchema() => {
   'exitCodes': {
     '${ExitCodes.ok}': 'Success',
     '${ExitCodes.error}': 'General or external tool failure',
-    '${ExitCodes.notFound}': 'Package, workspace, or target not found',
+    '${ExitCodes.notFound}':
+        'Package, workspace, or target not found, or the watched release tag is not on GitHub',
     '${ExitCodes.timeout}':
-        'Timeout waiting for pub.dev indexing or subprocess',
+        'Timeout waiting for pub.dev indexing, a release run or subprocess',
     '${ExitCodes.gateFailed}':
         'Pre-flight check, score threshold, or first-publish policy failed',
     '${ExitCodes.authOrConfirmationRequired}':
-        'Authentication missing or --confirm approval required',
+        'Authentication missing, --confirm approval required, or a GitHub run waits for approval by a person',
     '${ExitCodes.usage}': 'Invalid CLI arguments or usage error',
   },
   'commands': [
@@ -59,7 +60,7 @@ Map<String, Object?> buildCliSchema() => {
       'name': 'status',
       'mutates': false,
       'description':
-          'Show workspace packages, topological publish waves, and live pub.dev version drift.',
+          'Show workspace packages, publish waves, live pub.dev version drift, and the state of the GitHub release run.',
       'options': {'--offline': 'Skip live pub.dev API lookups.'},
     },
     {
@@ -117,7 +118,7 @@ Map<String, Object?> buildCliSchema() => {
       'mutates': false,
       'usage': 'pubpilot preflight [package]',
       'description':
-          'Run full pre-publish gate suite (git, pubspec, deps, changelog, format, analyze, tests, dry-run, pana/rubric, live check).',
+          'Run full pre-publish gate suite (git, pubspec, deps, changelog, format, analyze, tests, dry-run, pana/rubric, live check, release tag and GitHub run).',
       'options': {
         '--allow-dirty': 'Do not fail on uncommitted git changes.',
         '--skip-tests': 'Skip dart/flutter test step.',
@@ -178,7 +179,7 @@ Map<String, Object?> buildCliSchema() => {
       'mutates': false,
       'usage': 'pubpilot plan [package]',
       'description':
-          'Generate wave-ordered release plan with exact tags, first-publish notices, and modes.',
+          'Generate wave-ordered release plan with exact tags, first-publish notices, and modes, using the existing publish workflow and any release already under way.',
       'options': {'--offline': 'Skip live pub.dev version checks.'},
     },
     {
@@ -197,6 +198,8 @@ Map<String, Object?> buildCliSchema() => {
         '--watch': 'Poll pub.dev after publishing until version is live.',
         '--wait-score':
             'Also wait until pana score updates when --watch is set.',
+        '--stop-on-approval':
+            'With --watch, return (exit 5) when the GitHub run waits for approval.',
         '--timeout': 'Watch timeout in seconds (default 300).',
         '--remote': 'Git remote name for OIDC tag push (default origin).',
         '--allow-dirty': 'Allow dirty working tree during preflight.',
@@ -207,12 +210,17 @@ Map<String, Object?> buildCliSchema() => {
     {
       'name': 'watch',
       'mutates': false,
-      'usage': 'pubpilot watch <package> <version>',
+      'usage':
+          'pubpilot watch [--tag <tag>] | pubpilot watch <package> <version>',
       'description':
-          'Poll pub.dev until a newly published version (and optionally its score) is live.',
+          'Without arguments, follow the whole release: the GitHub run its tag started and every package until all are live. With a package and version, poll pub.dev for that one.',
       'options': {
         '--wait-score': 'Wait until pub.dev score updates.',
-        '--timeout': 'Timeout in seconds (default 300).',
+        '--tag': 'Release tag to follow (default: tag of the local versions).',
+        '--stop-on-approval':
+            'Return (exit 5) as soon as the run waits for approval.',
+        '--timeout':
+            'Timeout in seconds (default 300; up to 86400 for a release).',
         '--interval': 'Poll interval in seconds (default 5).',
       },
     },

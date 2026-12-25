@@ -444,7 +444,7 @@ workspace:
       final report = await publisher.publish(
         workspace: ws,
         targets: ws.publishablePackages,
-        options: const PublishOptions(mode: 'oidc', confirm: true),
+        options: const PublishOptions(mode: 'oidc', confirm: true, watch: true),
         env: const {},
       );
 

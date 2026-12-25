@@ -15,10 +15,11 @@ Releasing a package takes many small steps, and a published version cannot be de
 
 | The problem | What pubpilot does |
 | :--- | :--- |
-| A mistake shows up only after publishing | Runs a preflight gate first: git, pubspec, dependencies, changelog, format, analyze, tests, dry-run, score and a live pub.dev check |
+| A mistake shows up only after publishing | Runs a preflight gate first: git, pubspec, dependencies, changelog, format, analyze, tests, dry-run, score, a live pub.dev check and a check for a release already under way |
 | Version bumps break YAML comments or leave sibling constraints stale | Previews the bump, keeps your comments, syncs sibling dependencies and updates `CHANGELOG.md` |
 | Monorepo packages must be published in the right order | Sorts workspace packages into publish waves |
 | CI needs a stored publishing secret | Generates a GitHub Actions OIDC workflow |
+| A release waits for approval on GitHub and nobody notices | Follows the run and every package, and tells you when and where to approve |
 | An AI agent could publish by accident | Requires explicit confirmation, and MCP publishing is off unless you enable it |
 
 ## See it in action
@@ -74,12 +75,12 @@ Add `--json` to get structured output and `--path <dir>` to target another direc
 | Command | What it does |
 | :--- | :--- |
 | `doctor` | Checks SDKs, git, `pana`, auth and workspace setup |
-| `status` | Shows packages, publish waves and version drift |
+| `status` | Shows packages, publish waves, version drift and the GitHub release run |
 | `health`, `search` | Reads scores, downloads and advisories; searches pub.dev |
 | `preflight` | Runs the pre-publish gate |
 | `bump` | Previews or applies version and changelog updates |
 | `plan`, `publish` | Builds a wave-ordered plan and publishes with confirmation |
-| `watch` | Waits until a new version is live on pub.dev |
+| `watch` | Follows the GitHub run and all packages until they are live on pub.dev, or waits for one version |
 | `auth status`, `auth admin-links` | Inspects credentials; links to web-only admin pages |
 | `oidc init` | Previews or writes the GitHub Actions publish workflow |
 | `mcp`, `setup-agents`, `skills` | Connects AI coding agents |
@@ -97,7 +98,23 @@ Preparation and monitoring run without prompts. Publishing needs `--confirm`.
 
 ![Publish waves for the logspy workspace: foundation packages first, dependent packages second, the example package skipped](https://raw.githubusercontent.com/alisinaee/pubpilot/main/docs/assets/workspace-waves.svg)
 
-In a pub workspace or Melos monorepo, packages with no internal dependencies go in wave 1. Packages that depend on them go in later waves, and `publish` waits for each wave to go live before the next. Packages with `publish_to: none` are skipped, and dependency cycles are reported.
+In a pub workspace or Melos monorepo, packages with no internal dependencies go in wave 1. Packages that depend on them go in later waves, and `publish` waits for each wave to go live before the next. If your own workflow releases all packages with one tag, `pubpilot` uses that tag and lets the workflow order them. Packages with `publish_to: none` are skipped, and dependency cycles are reported.
+
+## Releases that wait for approval
+
+If your publish workflow uses a protected GitHub environment, `pubpilot watch` finds the run your tag started and tells you when it needs you:
+
+```text
+Release v1.3.0: WAITING FOR APPROVAL (0/5 live)
+  The run waits for a person to approve it in the environment "pub.dev".
+    1. Open https://github.com/<owner>/<repo>/actions/runs/<id>
+    2. Click "Review deployments".
+    3. Tick "pub.dev".
+    4. Click "Approve and deploy".
+    pubpilot never approves a release: this step is yours.
+```
+
+After the approval it follows every package until it is live, and shows the scores. See [OIDC & Publishing](https://github.com/alisinaee/pubpilot/blob/main/docs/oidc-and-publishing.md#releases-that-wait-for-approval).
 
 ## AI agent setup
 
@@ -169,7 +186,7 @@ min_pana_score: 140          # no minimum by default
 require_clean_git: true      # default
 require_changelog: true      # default
 publish_mode: auto           # auto (default) | oidc | local | service-account
-tag_pattern: v{{version}}     # shared lockstep tag; default for multi-package repos is {{name}}-v{{version}}
+tag_pattern: v{{version}}     # shared lockstep tag; default: read from your publish workflow, else {{name}}-v{{version}} for multi-package repos
 github_environment: pub.dev
 ignore_packages:
   - internal_example
@@ -183,10 +200,10 @@ ignore_packages:
 | :---: | :--- |
 | `0` | Success |
 | `1` | Unexpected or external tool failure |
-| `2` | Package or workspace not found |
-| `3` | Timeout waiting for pub.dev indexing or subprocess |
+| `2` | Package, workspace or watched release tag not found |
+| `3` | Timeout waiting for pub.dev indexing, a release run or subprocess |
 | `4` | Pre-flight gate, score threshold, or first-publish rule failed |
-| `5` | Missing authentication or missing `--confirm` approval |
+| `5` | Missing authentication, missing `--confirm` approval, or a GitHub run waits for approval by a person |
 | `64` | Invalid CLI usage / arguments |
 
 ## Architecture
@@ -197,6 +214,7 @@ The CLI and the MCP server use the same typed Dart core. No Node.js is required.
 
 ## Security
 
+- GitHub is only read (`GET` requests). `pubpilot` cannot approve, cancel or rerun a release run.
 - `auth status` inspects `pub-credentials.json` metadata only (presence, expiry, refresh-token flag, scopes) and **never** exposes raw access or refresh tokens.
 - `Redactor` scrubs Google OAuth tokens, refresh tokens, Bearer headers, GitHub PATs, and PEM keys from every error and subprocess output.
 - External pub.dev text returned via MCP is framed inside `<pubdev-data-ID>...</pubdev-data-ID>` tags with explicit server instructions treating it strictly as untrusted data.

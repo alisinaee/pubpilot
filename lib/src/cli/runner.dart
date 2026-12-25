@@ -18,6 +18,7 @@ import '../core/exit_codes.dart';
 import '../core/process_runner.dart';
 import '../core/redactor.dart';
 import '../core/version.dart';
+import '../github/github_client.dart';
 import '../mcp/server.dart';
 import '../mcp/tools.dart';
 import '../pub_api/models.dart';
@@ -25,6 +26,8 @@ import '../pub_api/pub_dev_client.dart';
 import '../release/publisher_service.dart';
 import '../release/release_notes.dart';
 import '../release/release_planner.dart';
+import '../release/release_setup.dart';
+import '../release/release_tracker.dart';
 import '../release/version_bumper.dart';
 import '../workspace/workspace_resolver.dart';
 import 'agent_guide.dart';
@@ -43,6 +46,7 @@ class PubpilotCliContext {
     required this.defaultPath,
     required this.jsonOutput,
     required this.noCache,
+    required this.releaseTracker,
   });
 
   final CliIo io;
@@ -53,6 +57,7 @@ class PubpilotCliContext {
   final String defaultPath;
   final bool jsonOutput;
   final bool noCache;
+  final ReleaseTracker releaseTracker;
 }
 
 /// Top-level CLI runner for `pubpilot`.
@@ -61,17 +66,20 @@ class PubpilotCli {
     CliIo? io,
     ProcessRunner? processRunner,
     PubDevClient? pubDevClient,
+    GithubClient? githubClient,
     WorkspaceResolver? workspaceResolver,
     Map<String, String>? env,
   }) : _io = io ?? CliIo(),
        _processRunner = processRunner ?? const SystemProcessRunner(),
        _customPubDevClient = pubDevClient,
+       _customGithubClient = githubClient,
        _workspaceResolver = workspaceResolver ?? const WorkspaceResolver(),
        _env = env ?? Platform.environment;
 
   final CliIo _io;
   final ProcessRunner _processRunner;
   final PubDevClient? _customPubDevClient;
+  final GithubClient? _customGithubClient;
   final WorkspaceResolver _workspaceResolver;
   final Map<String, String> _env;
 
@@ -115,6 +123,13 @@ class PubpilotCli {
         defaultPath: rootPath,
         jsonOutput: top.flag('json'),
         noCache: noCache,
+        releaseTracker: ReleaseTracker(
+          github:
+              _customGithubClient ??
+              GithubClient(processRunner: _processRunner, env: _env),
+          pubDevClient: client,
+          env: _env,
+        ),
       );
 
       final result = await runner.runCommand(top);
@@ -294,7 +309,8 @@ class _StatusCommand extends _PubpilotCommand {
 
   @override
   String get description =>
-      'Show workspace packages, topological publish waves, and live pub.dev drift.';
+      'Show workspace packages, publish waves, live pub.dev drift, and the '
+      'GitHub release run.';
 
   @override
   Future<int> run() async {
@@ -320,6 +336,13 @@ class _StatusCommand extends _PubpilotCommand {
         if (entry != null) live[entry.key] = entry.value;
       }
     }
+    final release =
+        offline
+            ? null
+            : await ctx.releaseTracker.status(
+              ws,
+              PubpilotConfig.load(ws.rootPath, env: ctx.env),
+            );
 
     if (isJson) {
       ctx.io.writeln(
@@ -329,10 +352,11 @@ class _StatusCommand extends _PubpilotCommand {
             'livePubDev': {
               for (final entry in live.entries) entry.key: entry.value.toJson(),
             },
+          if (release != null) 'release': release.toJson(),
         }),
       );
     } else {
-      ctx.io.writeln(CliRenderer.status(ws, live));
+      ctx.io.writeln(CliRenderer.status(ws, live, release: release));
     }
     return ws.hasCycle ? ExitCodes.gateFailed : ExitCodes.ok;
   }
@@ -506,6 +530,7 @@ class _AuthAdminLinksSubcommand extends _PubpilotCommand {
       packageName: pkgArg,
     );
     final config = PubpilotConfig.load(ws.rootPath, env: ctx.env);
+    final setup = ReleaseSetup.detect(ws, config);
     final gen = AdminLinksGenerator(baseUrl: config.pubHostedUrl);
     final bundles = [
       for (final pkg in targets)
@@ -513,9 +538,11 @@ class _AuthAdminLinksSubcommand extends _PubpilotCommand {
           package: pkg,
           workspace: ws,
           tagPatternOverride:
-              argResults!.option('tag-pattern') ?? config.tagPattern,
+              argResults!.option('tag-pattern') ?? setup.tagPattern,
           githubEnvironment:
-              argResults!.option('environment') ?? config.githubEnvironment,
+              argResults!.option('environment') ??
+              config.githubEnvironment ??
+              setup.environment,
           versionToRetract: argResults!.option('retract-version'),
           replacedBy: argResults!.option('replaced-by'),
         ),
@@ -579,12 +606,16 @@ class _OidcInitSubcommand extends _PubpilotCommand {
   Future<int> run() async {
     final ws = ctx.workspaceResolver.resolve(targetPath);
     final config = PubpilotConfig.load(ws.rootPath, env: ctx.env);
+    final setup = ReleaseSetup.detect(ws, config);
     final res = const OidcWorkflowGenerator().generate(
       ws,
       workflowFileName: argResults!.option('file') ?? 'publish.yml',
-      tagPattern: config.tagPattern,
+      tagPattern: setup.tagPattern,
       githubEnvironment:
-          argResults!.option('environment') ?? config.githubEnvironment,
+          argResults!.option('environment') ??
+          config.githubEnvironment ??
+          setup.environment,
+      otherWorkflows: [for (final w in setup.workflows) w.file],
       write: argResults!.flag('write'),
       force: argResults!.flag('force'),
     );
@@ -657,6 +688,7 @@ class _PreflightCommand extends _PubpilotCommand {
     final service = PreflightService(
       pubDevClient: ctx.pubDevClient,
       processRunner: ctx.processRunner,
+      releaseTracker: ctx.releaseTracker,
     );
     final report = await service.runWorkspace(
       ws,
@@ -897,6 +929,7 @@ class _PlanCommand extends _PubpilotCommand {
     final planner = ReleasePlanner(
       pubDevClient: ctx.pubDevClient,
       authInspector: AuthInspector(processRunner: ctx.processRunner),
+      releaseTracker: ctx.releaseTracker,
     );
     final plan = await planner.build(
       ws,
@@ -939,6 +972,11 @@ class _PublishCommand extends _PubpilotCommand {
         'wait-score',
         negatable: false,
         help: 'Wait until pub.dev score updates (with --watch).',
+      )
+      ..addFlag(
+        'stop-on-approval',
+        negatable: false,
+        help: 'With --watch, return (exit 5) when the run waits for approval.',
       )
       ..addOption(
         'timeout',
@@ -987,11 +1025,14 @@ class _PublishCommand extends _PubpilotCommand {
     final preflight = PreflightService(
       pubDevClient: ctx.pubDevClient,
       processRunner: ctx.processRunner,
+      releaseTracker: ctx.releaseTracker,
     );
     final publisher = PublisherService(
       preflightService: preflight,
       pubDevClient: ctx.pubDevClient,
       authInspector: AuthInspector(processRunner: ctx.processRunner),
+      processRunner: ctx.processRunner,
+      releaseTracker: ctx.releaseTracker,
     );
     final report = await publisher.publish(
       workspace: ws,
@@ -1005,6 +1046,8 @@ class _PublishCommand extends _PubpilotCommand {
         watch: argResults!.flag('watch'),
         waitForScore: argResults!.flag('wait-score'),
         watchTimeout: Duration(seconds: timeoutSec),
+        stopOnApproval: argResults!.flag('stop-on-approval'),
+        onChange: (r) => ctx.io.writeErr(CliRenderer.releaseProgress(r)),
         remote: argResults!.option('remote') ?? 'origin',
         preflightOptions: PreflightOptions(
           allowDirty: argResults!.flag('allow-dirty'),
@@ -1016,7 +1059,7 @@ class _PublishCommand extends _PubpilotCommand {
     ctx.io.writeln(
       isJson ? CliRenderer.json(report.toJson()) : CliRenderer.publish(report),
     );
-    return report.allSucceeded ? ExitCodes.ok : ExitCodes.error;
+    return report.exitCode;
   }
 }
 
@@ -1027,6 +1070,15 @@ class _WatchCommand extends _PubpilotCommand {
         'wait-score',
         negatable: false,
         help: 'Also wait until pub.dev score updates.',
+      )
+      ..addOption(
+        'tag',
+        help: 'Follow this release tag instead of the local versions.',
+      )
+      ..addFlag(
+        'stop-on-approval',
+        negatable: false,
+        help: 'Return (exit 5) as soon as the run waits for approval.',
       )
       ..addOption('timeout', defaultsTo: '300', help: 'Timeout in seconds.')
       ..addOption(
@@ -1041,28 +1093,70 @@ class _WatchCommand extends _PubpilotCommand {
 
   @override
   String get description =>
-      'Poll pub.dev until a published package version is live.';
+      'Follow the workspace release (GitHub run and pub.dev), or poll one '
+      'package version until it is live.';
 
   @override
   Future<int> run() async {
-    if (argResults!.rest.length < 2) {
-      throw const UsageException('Usage: pubpilot watch <package> <version>');
+    final rest = argResults!.rest;
+    final tag = argResults!.option('tag');
+    if (rest.length == 1 || rest.length > 2 || rest.isNotEmpty && tag != null) {
+      throw const UsageException(
+        'Usage: pubpilot watch [--tag <tag>] | pubpilot watch <package> <version>',
+      );
     }
-    final pkg = argResults!.rest[0];
-    final version = argResults!.rest[1];
-    final timeout = (int.tryParse(argResults!.option('timeout') ?? '300') ??
-            300)
-        .clamp(5, 1800);
-    final interval = (int.tryParse(argResults!.option('interval') ?? '5') ?? 5)
-        .clamp(2, 60);
-
-    final res = await ctx.pubDevClient.waitForVersion(
-      pkg,
-      version,
-      timeout: Duration(seconds: timeout),
-      pollInterval: Duration(seconds: interval),
-      waitForScore: argResults!.flag('wait-score'),
+    final timeout = Duration(
+      seconds: (int.tryParse(argResults!.option('timeout') ?? '300') ?? 300)
+          .clamp(5, rest.isEmpty ? 86400 : 1800),
     );
+    final interval = Duration(
+      seconds: (int.tryParse(argResults!.option('interval') ?? '5') ?? 5).clamp(
+        2,
+        60,
+      ),
+    );
+    final waitForScore = argResults!.flag('wait-score');
+
+    if (rest.isEmpty) {
+      final ws = ctx.workspaceResolver.resolve(targetPath);
+      final config = PubpilotConfig.load(ws.rootPath, env: ctx.env);
+      final report = await ctx.releaseTracker.follow(
+        ws,
+        ReleaseSetup.detect(ws, config),
+        tag: tag,
+        timeout: timeout,
+        pollInterval: interval,
+        waitForScore: waitForScore,
+        stopOnApproval: argResults!.flag('stop-on-approval'),
+        onChange: (r) => ctx.io.writeErr(CliRenderer.releaseProgress(r)),
+      );
+      ctx.io.writeln(
+        isJson
+            ? CliRenderer.json(report.toJson())
+            : CliRenderer.release(report),
+      );
+      return report.exitCode;
+    }
+
+    final WatchResult res;
+    try {
+      res = await ctx.pubDevClient.waitForVersion(
+        rest[0],
+        rest[1],
+        timeout: timeout,
+        pollInterval: interval,
+        waitForScore: waitForScore,
+      );
+    } on PubpilotTimeoutException catch (e) {
+      if (e.details?['found'] == true) rethrow;
+      throw await ctx.releaseTracker.explainMissingVersion(
+            ctx.workspaceResolver,
+            targetPath,
+            rest[0],
+            rest[1],
+          ) ??
+          e;
+    }
     ctx.io.writeln(
       isJson ? CliRenderer.json(res.toJson()) : CliRenderer.watch(res),
     );
@@ -1093,6 +1187,7 @@ class _McpCommand extends _PubpilotCommand {
         argResults!.flag('allow-publish') ||
         ctx.env['PUBPILOT_ALLOW_PUBLISH']?.toLowerCase() == 'true';
     final tools = PubpilotMcpTools(
+      releaseTracker: ctx.releaseTracker,
       defaultPath: targetPath,
       pubDevClient: ctx.pubDevClient,
       processRunner: ctx.processRunner,

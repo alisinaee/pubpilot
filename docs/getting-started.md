@@ -58,7 +58,7 @@ pubpilot bump patch
 pubpilot bump patch --apply --note "- Fix edge case in parser."
 git commit -am "chore: release"   # preflight fails on a dirty tree
 
-# 4. Run the full 10-point pre-publish gate suite
+# 4. Run the full 11-point pre-publish gate suite
 pubpilot preflight
 
 # 5. Review the release plan and confirm once
@@ -86,6 +86,14 @@ git commit -am "chore: release"
 pubpilot plan
 pubpilot publish --confirm --watch
 ```
+
+If your own GitHub workflow publishes all packages on one `v<version>` tag, you need no configuration: `plan` reads the workflow. After the tag is pushed, follow the release with:
+
+```bash
+pubpilot watch
+```
+
+It tells you when the run waits for your approval and where to give it. See [OIDC & Publishing](oidc-and-publishing.md#releases-that-wait-for-approval).
 
 To target only one package in a workspace, pass its name:
 
@@ -117,12 +125,14 @@ publish_mode: auto
 # Tag pattern override:
 # - Default for single package: v{{version}}
 # - Default for multi-package:  {{name}}-v{{version}}
+# - If a workflow already publishes on a tag, its pattern is used instead of the default.
 # A multi-package pattern without {{name}} is one shared lockstep tag (see the OIDC guide).
 # Used by `plan`, `publish`, `oidc init` and `auth admin-links`.
 tag_pattern: v{{version}}
 
 # Optional GitHub Actions deployment environment
-# (used by `oidc init` and `auth admin-links`; --environment overrides it)
+# (used by `oidc init` and `auth admin-links`; --environment overrides it;
+# read from an existing publish workflow when not set)
 github_environment: pub.dev
 
 # Exclude extra packages from release waves
