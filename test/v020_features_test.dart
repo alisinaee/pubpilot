@@ -245,5 +245,39 @@ class UndocumentedTwo {}
       expect(res.yaml, contains('actions/checkout@v6'));
       expect(res.yaml, isNot(contains('actions/checkout@v4')));
     });
+
+    test(
+      'preflight accepts Keep a Changelog ### subsections under ## version',
+      () async {
+        createFixturePackage(
+          tempDir,
+          name: 'cl_pkg',
+          version: '1.0.0',
+          changelogBody:
+              '# Changelog\n\n## 1.0.0\n\n### Added\n\n- First release.\n',
+        );
+        final ws = const WorkspaceResolver().resolve(tempDir.path);
+        final report = await PreflightService(
+          pubDevClient: PubDevClient(
+            httpClient: MockClient((_) async => http.Response('', 404)),
+            cache: DiskCache(
+              directory: Directory(p.join(tempDir.path, '.c')),
+              enabled: false,
+            ),
+          ),
+          processRunner: FakeProcessRunner(),
+        ).runPackage(
+          ws,
+          ws.publishablePackages.first,
+          options: const PreflightOptions(
+            skipTests: true,
+            skipDryRun: true,
+            skipLiveCheck: true,
+          ),
+        );
+        final clCheck = report.checks.firstWhere((c) => c.id == 'changelog');
+        expect(clCheck.status, 'pass');
+      },
+    );
   });
 }

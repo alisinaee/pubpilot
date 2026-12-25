@@ -613,9 +613,10 @@ class PreflightService {
         message: 'CHANGELOG.md has no heading for version $version.',
       );
     }
-    // Ensure section body is non-empty before next heading.
+    // Ensure section body is non-empty before next version heading (`#`/`##`),
+    // allowing Keep a Changelog `### Added` / `### Fixed` subsections inside.
     final rest = text.substring(match.end);
-    final nextHeading = RegExp(r'^#{1,3}\s+', multiLine: true).firstMatch(rest);
+    final nextHeading = RegExp(r'^#{1,2}\s+', multiLine: true).firstMatch(rest);
     final sectionBody =
         (nextHeading == null ? rest : rest.substring(0, nextHeading.start))
             .trim();
