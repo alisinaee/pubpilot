@@ -2,6 +2,8 @@ import '../auth/auth_inspector.dart';
 import '../core/config.dart';
 import '../pub_api/pub_dev_client.dart';
 import '../workspace/models.dart';
+import 'release_setup.dart';
+import 'release_tracker.dart';
 
 /// Release plan entry for one publishable package.
 class PlannedPackageRelease {
@@ -28,7 +30,8 @@ class PlannedPackageRelease {
   final bool alreadyPublished;
   final String gitTag;
 
-  /// `'manual-first-publish'`, `'oidc'`, `'local'`, `'service-account'`, or `'skip-already-published'`.
+  /// `'manual-first-publish'`, `'oidc'`, `'local'`, `'service-account'`,
+  /// `'wait-for-running-release'`, or `'skip-already-published'`.
   final String recommendedMode;
   final List<String> dependsOn;
   final String? note;
@@ -59,6 +62,9 @@ class ReleasePlan {
     required this.dependencyIssues,
     required this.waves,
     required this.packages,
+    this.setup,
+    this.runs = const [],
+    this.warnings = const [],
   });
 
   final String rootPath;
@@ -69,6 +75,13 @@ class ReleasePlan {
   final List<List<String>> waves;
   final List<PlannedPackageRelease> packages;
 
+  /// Tag pattern and existing publish workflows of the repository.
+  final ReleaseSetup? setup;
+
+  /// GitHub runs that the planned tags already started.
+  final List<ReleaseRun> runs;
+  final List<String> warnings;
+
   bool get hasActionableReleases => packages.any((p) => !p.alreadyPublished);
 
   Map<String, Object?> toJson() => {
@@ -78,6 +91,9 @@ class ReleasePlan {
     'hasCycle': hasCycle,
     'dependencyIssues': dependencyIssues.map((i) => i.toJson()).toList(),
     'waves': waves,
+    if (setup != null) 'setup': setup!.toJson(),
+    if (runs.isNotEmpty) 'runs': runs.map((r) => r.toJson()).toList(),
+    'warnings': warnings,
     'packages': packages.map((p) => p.toJson()).toList(),
   };
 }
@@ -85,10 +101,17 @@ class ReleasePlan {
 /// Computes a wave-ordered release plan combining workspace DAG, auth setup,
 /// and live pub.dev versions.
 class ReleasePlanner {
-  ReleasePlanner({required this.pubDevClient, required this.authInspector});
+  ReleasePlanner({
+    required this.pubDevClient,
+    required this.authInspector,
+    this.releaseTracker,
+  });
 
   final PubDevClient pubDevClient;
   final AuthInspector authInspector;
+
+  /// Looks up GitHub runs; without it the plan does not know about them.
+  final ReleaseTracker? releaseTracker;
 
   /// Builds the exact Git tag for [package] in [workspace].
   static String formatTag(
@@ -116,6 +139,10 @@ class ReleasePlanner {
     final cfg = config ?? PubpilotConfig.load(workspace.rootPath);
     final auth = await authInspector.inspect(workspaceRoot: workspace.rootPath);
     final hasOidc = auth.oidcWorkflowFiles.isNotEmpty;
+
+    final setup = ReleaseSetup.detect(workspace, cfg);
+    final warnings = [...setup.warnings];
+    final runs = <String, ReleaseRun?>{};
 
     final targetSet =
         targets != null ? {for (final t in targets) t.name} : null;
@@ -150,11 +177,12 @@ class ReleasePlanner {
           }
         }
 
-        final tag = formatTag(
-          workspace,
-          pkg,
-          tagPatternOverride: cfg.tagPattern,
-        );
+        final tag = setup.tagFor(workspace, pkg);
+        final workflow = setup.workflowFor(tag);
+        if (!skipLiveLookup && !alreadyPub && !runs.containsKey(tag)) {
+          runs[tag] = await releaseTracker?.findRun(workspace, setup, tag);
+        }
+        final run = runs[tag];
 
         String mode;
         String? note;
@@ -166,11 +194,19 @@ class ReleasePlanner {
           note =
               'First publish requires manual local `dart pub publish`; '
               'enable OIDC at https://pub.dev/packages/$name/admin afterward.';
+        } else if (run != null && run.state.isActive) {
+          mode = 'wait-for-running-release';
+          note =
+              'A release of $tag is already under way: ${run.message} '
+              'Do not publish again; follow it with `pubpilot watch`.';
         } else if (cfg.publishMode != 'auto') {
           mode = cfg.publishMode;
         } else if (hasOidc) {
           mode = 'oidc';
-          note = 'Push tag "$tag" to trigger GitHub Actions OIDC publish.';
+          note =
+              setup.sharedTag && workflow != null
+                  ? 'Released by the one shared tag "$tag" through ${workflow.file}.'
+                  : 'Push tag "$tag" to trigger GitHub Actions OIDC publish.';
         } else if (auth.hasPubTokenEnv || auth.hasGcpCredentialsEnv) {
           mode = 'service-account';
         } else {
@@ -197,6 +233,13 @@ class ReleasePlanner {
       }
     }
 
+    final foundRuns = runs.values.whereType<ReleaseRun>().toList();
+    for (final run in foundRuns) {
+      if (run.state != ReleaseRunState.notStarted && !run.state.isActive) {
+        warnings.add('${run.tag}: ${run.message}');
+      }
+    }
+
     return ReleasePlan(
       rootPath: workspace.rootPath,
       workspaceKind: workspace.kind.name,
@@ -205,6 +248,9 @@ class ReleasePlanner {
       dependencyIssues: workspace.dependencyIssues,
       waves: workspace.publishWaves,
       packages: planned,
+      setup: setup,
+      runs: foundRuns,
+      warnings: warnings,
     );
   }
 }

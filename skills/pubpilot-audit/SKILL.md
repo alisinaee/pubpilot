@@ -25,7 +25,8 @@ Inspect each returned section:
 3. **`changelog`**: Ensure `CHANGELOG.md` has a non-empty `## <version>` heading matching `pubspec.yaml`.
 4. **`format` & `analyze`**: Run `dart format .` and fix all `dart analyze` diagnostics (including infos).
 5. **`dry_run`**: Review `includedFiles`, `totalCompressedBytes`, warnings, and errors — verify no secrets, `.env`, or large build artifacts leaked into the archive.
-6. **`score`**: Address every item in `score.recommendations` until target score is met.
+6. **`score`**: Address every item in `score.recommendations` until target score is met. Do this before the release: a published version cannot change.
+7. **`release_tag`**: A failure means a release of this version is already running or waiting on GitHub. Do not publish again.
 
 ## Step 3: Dependencies, Live Fleet Health & Advisories
 

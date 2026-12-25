@@ -25,12 +25,16 @@ base class PubpilotMcpServer extends MCPServer
             'Recommended release workflow: workspace_status -> auth_status -> '
             'preflight_check -> bump_version (dry_run: true first) -> '
             'release_plan -> get ONE explicit user confirmation -> '
-            'publish_package (confirm: true) -> watch_version.\n'
+            'publish_package (confirm: true) -> watch_version (no package: '
+            'follows the GitHub run and every package).\n'
             'SAFETY RULES:\n'
             '- Pub.dev versions are permanent and cannot be deleted. NEVER '
             'pass confirm: true to publish_package without explicit user approval.\n'
             '- First publish (v1) of a brand-new package MUST be manual local '
             'publish; OIDC and GCP Service Accounts only work after v1.\n'
+            '- When a GitHub run is waiting_for_approval, give the user the run '
+            'link and steps. Only a person may approve: never do it yourself, '
+            'and never publish the version another way.\n'
             '- Admin actions (enabling OIDC, retracting, discontinuing, '
             'uploaders) are web-only on pub.dev: call admin_links to give the '
             'user exact URLs and fields.\n'
@@ -61,7 +65,9 @@ base class PubpilotMcpServer extends MCPServer
     _addTool(
       'workspace_status',
       'Inspect workspace packages, topological publish waves, internal '
-          'dependency issues, and local vs live pub.dev versions.',
+          'dependency issues, local vs live pub.dev versions, and the state '
+          'of the GitHub release run (running, waiting for approval, failed, '
+          'rejected, done).',
       Schema.object(
         properties: {
           'path': pathProp,
@@ -141,7 +147,8 @@ base class PubpilotMcpServer extends MCPServer
       'Run the full pre-publish gate suite: git clean, pubspec metadata, '
           'workspace constraints, CHANGELOG entry, dart format, analyze, tests, '
           'pub publish --dry-run, pana/static 160-pt score, and live pub.dev '
-          'duplicate/first-publish checks.',
+          'duplicate/first-publish checks. Fails when a release of the same '
+          'version is already running or waiting on GitHub.',
       Schema.object(
         properties: {
           'path': pathProp,
@@ -215,7 +222,9 @@ base class PubpilotMcpServer extends MCPServer
     _addTool(
       'release_plan',
       'Compute deterministic topological publish waves, exact Git tags, '
-          'first-publish warnings, and recommended publish mode per package.',
+          'first-publish warnings, and recommended publish mode per package. '
+          'Uses the existing publish workflow and tag of the repository, and '
+          'reports a release that is already under way.',
       Schema.object(
         properties: {
           'path': pathProp,
@@ -229,12 +238,30 @@ base class PubpilotMcpServer extends MCPServer
     );
     _addTool(
       'watch_version',
-      'Poll pub.dev until a published package version is indexed and live '
-          '(and optionally until its pana score updates).',
+      'Without package and version: follow the whole workspace release, '
+          'meaning the GitHub run its tag started and every package, until '
+          'all are live, then report their scores. Returns at once with the '
+          'run link and steps when a person must approve it. With package and '
+          'version: poll pub.dev until that one version is live.',
       Schema.object(
         properties: {
-          'package': Schema.string(description: 'Package name on pub.dev.'),
-          'version': Schema.string(description: 'Published semver version.'),
+          'path': pathProp,
+          'package': Schema.string(
+            description: 'Package name on pub.dev (needs version too).',
+          ),
+          'version': Schema.string(
+            description: 'Published semver version (needs package too).',
+          ),
+          'tag': Schema.string(
+            description:
+                'Release tag to follow, such as v1.3.0. Default: the tag of '
+                'the local versions.',
+          ),
+          'stop_on_approval': Schema.bool(
+            description:
+                'Return as soon as the run waits for approval (default true). '
+                'false keeps waiting for the approval until the timeout.',
+          ),
           'wait_for_score': Schema.bool(
             description: 'Also wait until pub.dev score timestamp updates.',
           ),
@@ -245,7 +272,6 @@ base class PubpilotMcpServer extends MCPServer
             description: 'Poll interval in seconds (2-60, default 5).',
           ),
         },
-        required: ['package', 'version'],
       ),
       tools.watchVersion,
     );
@@ -343,6 +369,11 @@ base class PubpilotMcpServer extends MCPServer
           'wait_for_score': Schema.bool(
             description:
                 'Also wait for pub.dev score update when watch is true.',
+          ),
+          'stop_on_approval': Schema.bool(
+            description:
+                'With watch, return as soon as the GitHub run waits for '
+                'approval (default true).',
           ),
           'timeout_seconds': Schema.int(
             description: 'Watch timeout in seconds (default 300).',

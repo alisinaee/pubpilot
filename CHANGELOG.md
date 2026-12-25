@@ -2,6 +2,25 @@
 
 All notable changes to `pubpilot` are documented in this file.
 
+## Unreleased
+
+### Added
+- **Follow a whole release:** `pubpilot watch` without arguments (MCP: `watch_version` without `package`) finds the GitHub Actions run that the release tag started and follows every package until all are live on pub.dev, then shows their scores. `--tag` picks another release.
+- **Waiting for approval is its own state:** when the run waits on a protected environment, `watch`, `status`, `plan` and `publish --watch` name the environment and give the run link and the steps to approve it. This is exit code `5`, not a timeout. pubpilot only reads from GitHub and never approves. `--stop-on-approval` returns at once (the default over MCP).
+- **`release_tag` preflight check:** fails when a release of the same version is already running or waiting on GitHub, so nobody publishes twice. Warns when the tag starts no workflow, the workspace versions differ, or the workflow leaves out or misorders packages.
+- `status` shows the state of the release run: running, waiting for approval, failed, rejected, cancelled or done.
+
+### Changed
+- `plan`, `publish`, `oidc init` and `auth admin-links` read the tag pattern and environment from an existing publish workflow when `tag_pattern` and `github_environment` are not set. A workspace released by one `v<version>` tag no longer gets one tag per package.
+- `oidc init --write` does not add a second workflow when another one already publishes the repository, unless you pass `--force`.
+- `publish` refuses a tag that is already on GitHub, that would start no workflow, or that also releases packages you did not select. With one shared tag and no `--watch`, it no longer waits between waves, because the workflow orders the packages.
+- `publish` returns exit code `5` when the run waits for approval and `3` when it is not finished in time.
+- The preflight `score` check lists what costs points, and warns when `pana` reports less than the full score.
+
+### Fixed
+- `--wait-score` never finished, because pub.dev no longer sends the field it waited for. It now waits until pub.dev has scored the new version itself.
+- `watch` and `publish --watch` no longer stop at the first short network failure.
+
 ## 0.2.1
 
 ### Changed

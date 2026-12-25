@@ -11,6 +11,7 @@
 - Compact cheat sheet: `pubpilot agent-guide`
 - Full machine-readable CLI schema: `pubpilot schema --json`
 - Embedded Agent Skills: `pubpilot skills list` (`pubpilot-release`, `pubpilot-audit`, `pubpilot-oidc`, `pubpilot-cli`)
+- Follow a release (GitHub run, approval, pub.dev): `pubpilot watch`
 - MCP server over stdio: `pubpilot mcp` (add `--allow-publish` to permit confirmed publish mutations)
 
 ## Key Docs

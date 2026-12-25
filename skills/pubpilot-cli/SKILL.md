@@ -31,7 +31,7 @@ pubpilot health [package | --all] --json
 pubpilot outdated [package] [--direct-only] --json
 pubpilot search "<query>" --limit 10 --json
 
-# 3. Pre-publish checks (git, pubspec, deps, changelog, format, analyze, test, dry-run, pana/rubric, live)
+# 3. Pre-publish checks (git, pubspec, deps, changelog, format, analyze, test, dry-run, pana/rubric, live, release already running)
 pubpilot preflight [package] --json
 pubpilot preflight --allow-dirty --skip-tests --json
 
@@ -49,7 +49,10 @@ pubpilot plan --json
 pubpilot publish --dry-run --json
 pubpilot publish --confirm --watch --json          # ONLY after explicit user approval!
 
-# 7. Watch newly published version go live
+# 7. Follow the release: GitHub run + every package until live
+pubpilot watch --stop-on-approval --json           # exit 5: a person must approve; run again after that
+pubpilot watch --wait-score --json                 # also wait for the new scores
+pubpilot watch --tag v1.3.0 --json                 # another release
 pubpilot watch <package> <version> --timeout 300 --json
 
 # 8. Configure MCP + Skills across AI agents
@@ -61,10 +64,10 @@ pubpilot setup-agents claude cursor codex antigravity
 
 - `0` — Success
 - `1` — General / external tool error
-- `2` — Package or workspace not found
+- `2` — Package, workspace or watched release tag not found
 - `3` — Timeout (`watch` or subprocess)
 - `4` — Pre-flight gate / score threshold / first-publish policy failed
-- `5` — Missing authentication or missing `--confirm` approval
+- `5` — Missing authentication, missing `--confirm` approval, or a GitHub run waits for approval by a person
 - `64` — Invalid CLI arguments / usage
 
-Never print or copy `pub-credentials.json`, `PUB_TOKEN`, or GCP keys. Never pass `--confirm` on `pubpilot publish` without explicit user approval.
+Never print or copy `pub-credentials.json`, `PUB_TOKEN`, or GCP keys. Never pass `--confirm` on `pubpilot publish` without explicit user approval. Never approve a waiting GitHub run for the user.

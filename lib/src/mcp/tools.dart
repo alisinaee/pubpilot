@@ -10,10 +10,13 @@ import '../core/config.dart';
 import '../core/exceptions.dart';
 import '../core/process_runner.dart';
 import '../core/redactor.dart';
+import '../github/github_client.dart';
 import '../pub_api/pub_dev_client.dart';
 import '../release/publisher_service.dart';
 import '../release/release_notes.dart';
 import '../release/release_planner.dart';
+import '../release/release_setup.dart';
+import '../release/release_tracker.dart';
 import '../release/version_bumper.dart';
 import '../workspace/workspace_resolver.dart';
 
@@ -28,18 +31,27 @@ class PubpilotMcpTools {
     this.oidcGenerator = const OidcWorkflowGenerator(),
     this.adminLinksGenerator = const AdminLinksGenerator(),
     this.allowPublish = false,
-  }) : authInspector = AuthInspector(processRunner: processRunner),
+    ReleaseTracker? releaseTracker,
+  }) : releaseTracker =
+           releaseTracker ??
+           ReleaseTracker(
+             github: GithubClient(processRunner: processRunner),
+             pubDevClient: pubDevClient,
+           ),
+       authInspector = AuthInspector(processRunner: processRunner),
        doctorService = DoctorService(
          processRunner: processRunner,
          workspaceResolver: workspaceResolver,
-       ),
-       preflightService = PreflightService(
-         pubDevClient: pubDevClient,
-         processRunner: processRunner,
        ) {
+    preflightService = PreflightService(
+      pubDevClient: pubDevClient,
+      processRunner: processRunner,
+      releaseTracker: this.releaseTracker,
+    );
     releasePlanner = ReleasePlanner(
       pubDevClient: pubDevClient,
       authInspector: authInspector,
+      releaseTracker: this.releaseTracker,
     );
     publisherService = PublisherService(
       preflightService: preflightService,
@@ -47,6 +59,7 @@ class PubpilotMcpTools {
       authInspector: authInspector,
       processRunner: processRunner,
       adminLinksGenerator: adminLinksGenerator,
+      releaseTracker: this.releaseTracker,
     );
   }
 
@@ -56,7 +69,8 @@ class PubpilotMcpTools {
   final WorkspaceResolver workspaceResolver;
   final AuthInspector authInspector;
   final DoctorService doctorService;
-  final PreflightService preflightService;
+  final ReleaseTracker releaseTracker;
+  late final PreflightService preflightService;
   final VersionBumper versionBumper;
   final OidcWorkflowGenerator oidcGenerator;
   final AdminLinksGenerator adminLinksGenerator;
@@ -135,9 +149,14 @@ class PubpilotMcpTools {
       }
     }
 
+    final release =
+        offline
+            ? null
+            : await releaseTracker.status(ws, PubpilotConfig.load(ws.rootPath));
     final payload = {
       'workspace': ws.toJson(),
       if (!offline) 'livePubDev': liveMap,
+      if (release != null) 'release': release.toJson(),
     };
     return offline
         ? _pretty(payload)
@@ -157,8 +176,12 @@ class PubpilotMcpTools {
       packageName: _optStr(args, 'package'),
     );
     final config = PubpilotConfig.load(ws.rootPath);
-    final env = _optStr(args, 'environment') ?? config.githubEnvironment;
-    final tagPattern = _optStr(args, 'tag_pattern') ?? config.tagPattern;
+    final setup = ReleaseSetup.detect(ws, config);
+    final env =
+        _optStr(args, 'environment') ??
+        config.githubEnvironment ??
+        setup.environment;
+    final tagPattern = _optStr(args, 'tag_pattern') ?? setup.tagPattern;
     final retract = _optStr(args, 'retract_version');
     final replacedBy = _optStr(args, 'replaced_by');
 
@@ -222,12 +245,16 @@ class PubpilotMcpTools {
   Future<String> oidcWorkflow(Map<String, Object?> args) async {
     final ws = workspaceResolver.resolve(_path(args));
     final config = PubpilotConfig.load(ws.rootPath);
+    final setup = ReleaseSetup.detect(ws, config);
     final res = oidcGenerator.generate(
       ws,
       workflowFileName: _optStr(args, 'file') ?? 'publish.yml',
-      tagPattern: config.tagPattern,
+      tagPattern: setup.tagPattern,
       githubEnvironment:
-          _optStr(args, 'environment') ?? config.githubEnvironment,
+          _optStr(args, 'environment') ??
+          config.githubEnvironment ??
+          setup.environment,
+      otherWorkflows: [for (final w in setup.workflows) w.file],
       write: _bool(args, 'write'),
       force: _bool(args, 'force'),
     );
@@ -333,20 +360,56 @@ class PubpilotMcpTools {
   }
 
   Future<String> watchVersion(Map<String, Object?> args) async {
-    final pkg = _reqStr(args, 'package');
-    final version = _reqStr(args, 'version');
-    final timeoutSec = (_optInt(args, 'timeout_seconds') ?? 180).clamp(5, 600);
-    final intervalSec = (_optInt(args, 'interval_seconds') ?? 5).clamp(2, 60);
+    final pkg = _optStr(args, 'package');
+    final version = _optStr(args, 'version');
+    final tag = _optStr(args, 'tag');
+    if ((pkg == null) != (version == null) || pkg != null && tag != null) {
+      throw const UsageException(
+        'Pass "package" and "version" together to watch one package, or leave '
+        'both out (optionally with "tag") to follow the workspace release.',
+      );
+    }
+    final timeout = Duration(
+      seconds: (_optInt(args, 'timeout_seconds') ?? 180).clamp(5, 600),
+    );
+    final interval = Duration(
+      seconds: (_optInt(args, 'interval_seconds') ?? 5).clamp(2, 60),
+    );
     final waitForScore = _bool(args, 'wait_for_score');
 
-    final res = await pubDevClient.waitForVersion(
-      pkg,
-      version,
-      timeout: Duration(seconds: timeoutSec),
-      pollInterval: Duration(seconds: intervalSec),
-      waitForScore: waitForScore,
-    );
-    return _pretty(res.toJson());
+    if (pkg == null || version == null) {
+      final ws = workspaceResolver.resolve(_path(args));
+      final report = await releaseTracker.follow(
+        ws,
+        ReleaseSetup.detect(ws, PubpilotConfig.load(ws.rootPath)),
+        tag: tag,
+        timeout: timeout,
+        pollInterval: interval,
+        waitForScore: waitForScore,
+        stopOnApproval: _bool(args, 'stop_on_approval', fallback: true),
+      );
+      return _pretty(report.toJson());
+    }
+
+    try {
+      final res = await pubDevClient.waitForVersion(
+        pkg,
+        version,
+        timeout: timeout,
+        pollInterval: interval,
+        waitForScore: waitForScore,
+      );
+      return _pretty(res.toJson());
+    } on PubpilotTimeoutException catch (e) {
+      if (e.details?['found'] == true) rethrow;
+      throw await releaseTracker.explainMissingVersion(
+            workspaceResolver,
+            _path(args),
+            pkg,
+            version,
+          ) ??
+          e;
+    }
   }
 
   Future<String> publishPackage(Map<String, Object?> args) async {
@@ -379,6 +442,7 @@ class PubpilotMcpTools {
         confirm: confirm,
         watch: _bool(args, 'watch'),
         waitForScore: _bool(args, 'wait_for_score'),
+        stopOnApproval: _bool(args, 'stop_on_approval', fallback: true),
         watchTimeout: Duration(
           seconds: (_optInt(args, 'timeout_seconds') ?? 300).clamp(10, 900),
         ),

@@ -35,7 +35,7 @@
    ```bash
    pubpilot auth admin-links
    ```
-   `oidc init` and `admin-links` read `tag_pattern` and `github_environment` from config. `admin-links --tag-pattern` / `--environment` override them; `oidc init` accepts `--environment`.
+   `oidc init` and `admin-links` read `tag_pattern` and `github_environment` from config, or from the publish workflow you already have. `admin-links --tag-pattern` / `--environment` override them; `oidc init` accepts `--environment`.
 
 4. **Link on pub.dev (once per package):**
    Open `https://pub.dev/packages/<pkg>/admin` → **Automated publishing** → **Enable publishing from GitHub Actions**, paste the exact **Repository** (`owner/repo`), **Tag pattern** (`v{{version}}` or `<pkg>-v{{version}}`), and optional **Environment**.
@@ -52,10 +52,34 @@
 ## Multi-Package Tag Patterns
 
 - **Per-package tags (default for multi-package repos):** `<pkg>-v{{version}}` (e.g., `my_core-v1.2.0`). Ideal when packages version independently.
-- **Shared lockstep tag (e.g., [`logspy`](https://github.com/alisinaee/logspy)):** `tag_pattern: v{{version}}` in `pubpilot.yaml`. `oidc init` generates one workflow with one trigger. It goes through publishable packages in publish-wave order, skips those whose `pubspec.yaml` version differs from the tag or is already on pub.dev, publishes the rest, and waits up to about 15 minutes for each to become live before the next. `publish --mode oidc` creates and pushes each distinct tag once.
+- **Shared lockstep tag (e.g., [`logspy`](https://github.com/alisinaee/logspy)):** `tag_pattern: v{{version}}` in `pubpilot.yaml`, or an existing workflow with a tag trigger such as `v[0-9]+.[0-9]+.[0-9]+*`. `oidc init` generates one workflow with one trigger. It goes through publishable packages in publish-wave order, skips those whose `pubspec.yaml` version differs from the tag or is already on pub.dev, publishes the rest, and waits up to about 15 minutes for each to become live before the next. `publish --mode oidc` creates and pushes each distinct tag once.
 
-The tag releases **every** package at that version, even if you passed one package to `publish`. Set the same tag pattern (`v{{version}}`) on each package's pub.dev admin page.
+The tag releases **every** package at that version, so `publish <package>` is refused in `oidc` mode when the tag also releases packages that were not checked. Run `publish` without a package name. Set the same tag pattern (`v{{version}}`) on each package's pub.dev admin page.
 
 A tag pattern must contain `{{version}}` once, may contain `{{name}}`, and otherwise only letters, digits, `_`, `.`, `/` and `-`. Re-run `pubpilot oidc init --write --force` after changing it.
 
 Flutter workflows run `dart-lang/setup-dart` (which configures the pub.dev OIDC token) before `subosito/flutter-action`.
+
+---
+
+## Releases That Wait for Approval
+
+A GitHub environment with a required reviewer is a good safety lock: the tag starts the run, but nothing is published until a person approves. `pubpilot` works with this, also when the workflow is your own:
+
+1. **Before the tag:** `pubpilot preflight` checks every package in one go. It also fails when a release of the same version is already running or waiting.
+2. **The tag:** push it yourself, or run `pubpilot publish --mode oidc --confirm --watch`.
+3. **Follow it:** `pubpilot watch` shows the state of the run and of every package.
+
+```text
+Release v1.3.0: WAITING FOR APPROVAL (0/5 live)
+  The run waits for a person to approve it in the environment "pub.dev".
+    1. Open https://github.com/<owner>/<repo>/actions/runs/<id>
+    2. Click "Review deployments".
+    3. Tick "pub.dev".
+    4. Click "Approve and deploy".
+    pubpilot never approves a release: this step is yours.
+```
+
+`pubpilot` can only read from GitHub. It cannot approve, cancel or rerun anything.
+
+If a run fails after some packages went live, `watch` names the missing ones. The live versions are permanent, so a rerun must skip them. The workflow from `oidc init` does this; a plain `dart pub publish --force` loop stops at the first package that is already live.
