@@ -2,7 +2,7 @@
 
 All notable changes to `pubpilot` are documented in this file.
 
-## Unreleased
+## 0.3.0
 
 ### Added
 - **Follow a whole release:** `pubpilot watch` without arguments (MCP: `watch_version` without `package`) finds the GitHub Actions run that the release tag started and follows every package until all are live on pub.dev, then shows their scores. `--tag` picks another release.
