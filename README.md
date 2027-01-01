@@ -228,6 +228,8 @@ The CLI and the MCP server use the same typed Dart core. No Node.js is required.
 | [CLI Reference](https://github.com/alisinaee/pubpilot/blob/main/docs/cli-reference.md) | Commands, flags, JSON output and exit codes |
 | [MCP Server & AI Agents](https://github.com/alisinaee/pubpilot/blob/main/docs/mcp-and-agents.md) | Tools, prompts, resources and agent setup |
 | [OIDC & Publishing](https://github.com/alisinaee/pubpilot/blob/main/docs/oidc-and-publishing.md) | GitHub Actions OIDC, service accounts, first publish, monorepo tags |
+| [Article: I publish 15 Dart packages with one tag](https://dev.to/alisinaee/i-publish-15-dart-packages-with-one-tag-here-is-what-went-wrong-1jdj) | What went wrong in real releases, and how pubpilot handles it |
+| [LinkedIn post about pubpilot](https://www.linkedin.com/posts/alisinaee_flutter-dart-opensource-activity-7544656689925529600-j1h2) | Short introduction with pictures, in Persian and English |
 
 ## Contributing
 
